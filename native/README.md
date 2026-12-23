@@ -1,6 +1,6 @@
 # Mobile builds
 
-The public repository contains a [GitHub Actions workflow](../.github/workflows/build.yml) for Node.js 24 and Capacitor 9.2.1. A push to `main` or **Actions → Castaway builds → Run workflow** starts it. It skips private repositories. It uses GitHub's standard Linux and Apple silicon macOS runners, with read-only repository access. No release, deployment, store upload, secrets, paid runner or signing account is configured. A new run for the same branch supersedes an unfinished run.
+The public repository contains a [GitHub Actions workflow](../.github/workflows/build.yml) for Node.js 24 and Capacitor 8.7.2. A push to `main` or **Actions → Castaway builds → Run workflow** starts it. It skips private repositories. It uses GitHub's standard Linux and Apple silicon macOS runners, with read-only repository access. No release, deployment, store upload, secrets, paid runner or signing account is configured. A new run for the same branch supersedes an unfinished run.
 
 ## Find a build
 
@@ -28,13 +28,13 @@ If a simulator requires local signing, open the project in Xcode and run it dire
 Run the shared steps from this directory. The generated native platform directories are disposable until you make native changes. Run each `cap add` once per clean checkout. Repeat staging and sync after web updates. Retain your local package lock for repeat builds.
 
 ```sh
-npm install --ignore-scripts --no-audit --no-fund
+npm ci --ignore-scripts --no-audit --no-fund
 npm run stage
 ```
 
 ### Android
 
-Use JDK 21, the Android SDK platform 37 and build tools 37.0.0. The generated project targets Android 8.0 or newer. On Windows, use `gradlew.bat` in place of `./gradlew`.
+Use JDK 21, the Android SDK platform 36 and build tools 36.0.0. The generated project targets Android 7.0 or newer. On Windows, use `gradlew.bat` in place of `./gradlew`.
 
 ```sh
 npx --no-install cap add android
@@ -47,7 +47,7 @@ The result is `android/app/build/outputs/apk/debug/app-debug.apk` relative to th
 
 ### iOS
 
-Use macOS with Xcode 27 or newer. The generated project targets iOS 16 or newer. Swift Package Manager resolves the native framework from the synchronized project.
+Use macOS with Xcode 26 or newer. The generated project targets iOS 15 or newer. Swift Package Manager resolves the native framework from the synchronized project.
 
 ```sh
 npx --no-install cap add ios --packagemanager SPM

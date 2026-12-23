@@ -67,11 +67,11 @@ jobs:
       - name: Prepare the Android SDK
         run: |
           sdk="${ANDROID_HOME:?Android SDK missing on runner}"
-          "$sdk/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37" "build-tools;37.0.0"
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.0.0"
       - name: Create and synchronize the Android project
         working-directory: native
         run: |
-          npm install --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
           npm run stage
           npx --no-install cap add android
           npx --no-install cap sync android
@@ -83,7 +83,7 @@ jobs:
           ./gradlew --no-daemon --max-workers=2 :app:assembleDebug
           apk=app/build/outputs/apk/debug/app-debug.apk
           test -s "$apk"
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
           unzip -p "$apk" assets/public/start.js | grep -Fx 'window.SOLO=true'
           cp "$apk" "$GITHUB_WORKSPACE/Castaway-debug.apk"
       - uses: actions/upload-artifact@v6
@@ -97,8 +97,8 @@ jobs:
   ios:
     name: iOS Simulator app
     needs: web
-    # Standard Apple silicon macOS image with Xcode 27.
-    runs-on: xcode-27
+    # Standard Apple silicon macOS image with Xcode 26.
+    runs-on: macos-26
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
@@ -112,7 +112,7 @@ jobs:
         working-directory: native
         run: |
           xcodebuild -version
-          npm install --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
           npm run stage
           npx --no-install cap add ios --packagemanager SPM
           npx --no-install cap sync ios
