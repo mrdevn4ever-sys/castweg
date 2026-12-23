@@ -1,0 +1,10 @@
+__pycache__/
+*.blend1
+*.npz
+*.rgba
+*.log
+*.part
+stills/
+raw/
+probes/
+delivery/
