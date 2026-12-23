@@ -4,9 +4,11 @@ The checks ran on a Linux development host with Node.js 24.24.0. The raw results
 
 ## Combat build
 
-[Workflow 51297656950](https://github.com/mrdevn4ever-sys/castweg/actions/runs/51297656950) packages [94b28be](https://github.com/mrdevn4ever-sys/castweg/commit/94b28beb0861a64a4718718368d588b7bd799acc). **131 of 131** local tests passed. The CI solo HTML matched the standalone package byte for byte. Its SHA-256 digest is `0985a80455de7a8244840c667d3a25e02f06508c10298d945ab81c3f6ddd438f`. The offline builds have no configured region or active payment bridge.
+[Workflow 51301318554](https://github.com/mrdevn4ever-sys/castweg/actions/runs/51301318554) packages [2530575](https://github.com/mrdevn4ever-sys/castweg/commit/253057566f17284bff383fcd6fdf600de09a1117). **131 of 131** local tests passed. The CI solo HTML matched the standalone package byte for byte. Its SHA-256 digest is `0c4846eaa4684357b23b3d17376f818f89771bb88e0a4bcad92acba56e947ce7`. The offline builds have no configured region or active payment bridge.
 
-The Android debug build passed APK signature verification on the runner. A separate archive check compared all 23 web files with this source revision, accounting for the native bootstrap. The APK digest is `65af3e4c4556db38830a86d766854274b32a10b1e4247dfa6197361dcc744f72`. The 37-file LAN kit passed a clean extraction test, served its linked assets and paired two distinct guest identities in a private room on loopback. Its Windows launchers and phone networking require a hardware check.
+The Android debug build passed APK signature verification on the runner. A separate archive check compared all 23 web files with this source revision, accounting for the native bootstrap. The APK digest is `299ebe095f42f4536b29f8848d2fdfc7d40c973ca45169c2ec3aecc53bb45bee`. The 37-file LAN kit passed a clean extraction test, served its linked assets and paired two distinct guest identities in a private room on loopback. Its Windows launchers and phone networking require a hardware check.
+
+The packaged application reported a cold launch on the API 34 virtual device in 4.56 seconds. That emulator process crashed while acquiring a screenshot. See the [separate device check](https://github.com/mrdevn4ever-sys/castweg/actions/runs/51302451255) for a repeat with direct SwiftShader and on-device capture. The package digest above distinguishes this build from the previous version whose terrain shader interpolated material IDs. The new shader passes a flat integer surface type. A successful iOS Simulator build depends on a macOS runner. Check the iOS job in the linked run before using an artifact.
 
 ## What ran
 
@@ -44,11 +46,23 @@ The [read-only viewer](Castaway_Harbor.html) has its own JavaScript submission t
 
 The [combat viewer](Castaway_Theater.html) includes the current renderer and the same staged scenarios as the [combat reel](Combat.mp4). It runs without account access or networking. The reel is a compressed copy of the 336-frame master. Its mix contains 81 timed sound cues. The captures predate the last crowd and memory optimization. The combat viewer includes those changes. The original 16-second silent film documents the preceding models.
 
+### How to read the impact replay
+
+[Impacts.mp4](Impacts.mp4) runs for 18 seconds at half speed. The film uses three staged encounters with partly damaged targets, the combat simulation, a closer camera and an offline mix. The two health bars and the center label belong to this film. The live game uses its own health bars and floating damage. The center label identifies the target and shows only the points it lost.
+
+| Film time | Tracked target | Verified health |
+| --- | --- | --- |
+| 0:00–0:07 | Guard | 62 → 27 → 0. The axe removes 35 HP on first contact and takes the last 27 on the next. |
+| 0:07–0:13 | Watchtower | 177 → 48 → 0. The ram removes 129 HP, then a sling projectile brings down the structure. |
+| 0:13–0:18 | Cutter | 72 → 0. The broadside breaks the hull and the cutter lists into the water. |
+
+The [capture log](Impact-log.json) stores the original take before cutting one second between the duel and siege. Each shot contains a pair of tracked objects, with the starting and maximum health of each. Hit times are local to their shot. Run `node docs/replay/check.mjs` to execute the three scenarios and compare every tracked contact with the log. The [film script](replay/render.sh) recreates the production frames and captions in a new working directory. It uses Node.js 24, Python 3, Mesa GLES and FFmpeg with libx264 and drawtext.
+
 ## Earlier build evidence
 
 The [coastal graphics build](https://github.com/mrdevn4ever-sys/castweg/actions/runs/51290268807) packages game revision [a71feee](https://github.com/mrdevn4ever-sys/castweg/commit/a71feeedc4ac82cbd3f19fbe83dbfbc3d56e2c21). The hosted solo file matches the local build byte for byte. The Android debug package passed the workflow signature check and archive integrity checks. All 22 files in its web directory match the desktop source with the expected native bootstrap inserted. The Android package starts offline. Its SHA-256 digest is `4df4a768dfbf8dfd1048b42e48bae1ca2493bf142b8f3c631b0b10ad81de8d08`.
 
-[GitHub Actions run 51288584824](https://github.com/mrdevn4ever-sys/castweg/actions/runs/51288584824) verified the mobile build pipeline with the earlier 3D art. An earlier run failed when the runner could not install SDK 37. Capacitor 8.7.2, SDK 36 and the macOS 26 runner built the Android debug APK and iOS Simulator application. The repository workflow repeats these checks on each public main push. Confirm that the run and downloadable packages match the current commit before testing. Debug keys are temporary. Simulator builds cannot run on a physical iPhone.
+[GitHub Actions run 51288584824](https://github.com/mrdevn4ever-sys/castweg/actions/runs/51288584824) verified the mobile build pipeline with the earlier 3D art. An earlier run failed when the runner could not install SDK 37. Capacitor 8.7.2, SDK 36 and the macOS 26 runner built the Android debug APK and iOS Simulator application. The repository workflow repeats these checks on eligible public main pushes. Confirm that the run and downloadable packages match the current commit before testing. Debug keys are temporary. Simulator builds cannot run on a physical iPhone.
 
 ## Rendering stress check
 

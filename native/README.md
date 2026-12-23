@@ -1,6 +1,6 @@
 # Mobile builds
 
-The public repository contains a [GitHub Actions workflow](../.github/workflows/build.yml) for Node.js 24 and Capacitor 8.7.2. A push to `main` or **Actions → Castaway builds → Run workflow** starts it. It skips private repositories. It uses GitHub's standard Linux and Apple silicon macOS runners, with read-only repository access. No release, deployment, store upload, secrets, paid runner or signing account is configured. A new run for the same branch supersedes an unfinished run.
+The public repository contains a [GitHub Actions workflow](../.github/workflows/build.yml) for Node.js 24 and Capacitor 8.7.2. A runtime change on `main` or **Actions → Castaway builds → Run workflow** starts it. It skips private repositories. It uses GitHub's standard Linux and Apple silicon macOS 15 runners with Xcode 26 on the latter, with read-only repository access. No release, deployment, store upload, secrets, paid runner or signing account is configured. A new run for the same branch supersedes an unfinished run.
 
 ## Find a build
 
@@ -11,6 +11,8 @@ Open a successful run and scroll to **Artifacts**. The artifacts expire after tw
 | Castaway-Solo | Castaway_Solo.html | Open the file in a modern browser. All assets are embedded. |
 | Castaway-Android-debug | Castaway-debug.apk | Install the test package on an Android device or emulator. The Gradle debug task generates its own short-lived runner key. |
 | Castaway-iOS-Simulator | Castaway-Simulator.zip | Extract it to obtain App.app. This unsigned build targets the iOS Simulator on a Mac. Physical iPhones require a separate device build and Apple provisioning. |
+
+The Android job checks the debug signature. The next job installs that exact package on a disposable API 34 Android emulator. It records a cold launch, opens the campaign, selects The First Fire and captures the viewport before and after a Build tap. Check the screenshots and the recorded package digest alongside the runner status. A successful process exit by itself does not establish the visual quality of a rendered frame. To repeat the screen test without compiling, run **Android device check** with the numeric build run ID while its Android artifact is still available.
 
 The Android package is intended for testing. Android may reject an update from a different build because each hosted runner creates a fresh debug key. Removing an older installation also removes its local progress. Keep important saves separate from these test builds.
 

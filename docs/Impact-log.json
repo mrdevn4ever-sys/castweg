@@ -1,0 +1,125 @@
+[
+  {
+    "start": 0,
+    "duration": 8,
+    "pair": [
+      {
+        "k": "Axe",
+        "hp": 138,
+        "max": 170,
+        "id": 5
+      },
+      {
+        "k": "Guard",
+        "hp": 62,
+        "max": 160,
+        "id": 6
+      }
+    ],
+    "hits": [
+      {
+        "t": 1.4,
+        "who": 5,
+        "hp": 13,
+        "by": "Guard",
+        "dead": false
+      },
+      {
+        "t": 2.4,
+        "who": 6,
+        "hp": 35,
+        "by": "Axe",
+        "dead": false
+      },
+      {
+        "t": 3.8,
+        "who": 5,
+        "hp": 13,
+        "by": "Guard",
+        "dead": false
+      },
+      {
+        "t": 5.4,
+        "who": 6,
+        "hp": 27,
+        "by": "Axe",
+        "dead": true
+      }
+    ]
+  },
+  {
+    "start": 8,
+    "duration": 6,
+    "pair": [
+      {
+        "k": "Ram",
+        "hp": 256,
+        "max": 330,
+        "id": 8
+      },
+      {
+        "k": "Watch",
+        "hp": 177,
+        "max": 480,
+        "id": 5
+      }
+    ],
+    "hits": [
+      {
+        "t": 0.6,
+        "who": 8,
+        "hp": 8,
+        "by": "Watch",
+        "dead": false
+      },
+      {
+        "t": 1.8,
+        "who": 5,
+        "hp": 129,
+        "by": "Ram",
+        "dead": false
+      },
+      {
+        "t": 3.2,
+        "who": 5,
+        "hp": 48,
+        "by": "Sling",
+        "dead": true
+      }
+    ]
+  },
+  {
+    "start": 14,
+    "duration": 5,
+    "pair": [
+      {
+        "k": "Bombard",
+        "hp": 207,
+        "max": 235,
+        "id": 5
+      },
+      {
+        "k": "Cutter",
+        "hp": 72,
+        "max": 200,
+        "id": 6
+      }
+    ],
+    "hits": [
+      {
+        "t": 0.8,
+        "who": 5,
+        "hp": 18,
+        "by": "Cutter",
+        "dead": false
+      },
+      {
+        "t": 2.4,
+        "who": 6,
+        "hp": 72,
+        "by": "Bombard",
+        "dead": true
+      }
+    ]
+  }
+]

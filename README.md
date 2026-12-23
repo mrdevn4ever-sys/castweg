@@ -2,7 +2,7 @@
 
 An original mobile strategy game in development. Build a shelter, send out a runner and decide whether to spend your first wood on troops or a fleet. The Shoal floods twice. Owning the crossing at low tide is only half the problem.
 
-[Watch the combat film with sound](docs/Combat.mp4) · [Explore a fight](docs/Castaway_Theater.html) · [Game design document](docs/Castaway_GDD_1.1.pdf) · [3D design and controls](docs/3D-Design.md) · [Test report](docs/Verification.md)
+[See damage at half speed](docs/Impacts.mp4) · [Watch the combat film with sound](docs/Combat.mp4) · [Explore a fight](docs/Castaway_Theater.html) · [Game design document](docs/Castaway_GDD_1.1.pdf) · [3D design and controls](docs/3D-Design.md) · [Test report](docs/Verification.md)
 
 ![Shield bearer, archer and axe fighter](docs/Sentinels-3D.png)
 
@@ -88,6 +88,6 @@ Read the [editable GDD](docs/Castaway_GDD_1.1.docx) together with the [3D addend
 
 ## Release status
 
-The [combat workflow](https://github.com/mrdevn4ever-sys/castweg/actions/runs/51297656950) targets a solo HTML file, Android debug APK and unsigned iOS Simulator build. The standard packages operate offline. Run the included region for live matches. A connected native build needs a configured HTTPS origin. No public region, store listing, production signing, live billing or physical device certification is implied.
+The [combat workflow](https://github.com/mrdevn4ever-sys/castweg/actions/runs/51301318554) targets a solo HTML file, Android debug APK and unsigned iOS Simulator build. The standard packages operate offline. Run the included region for live matches. A connected native build needs a configured HTTPS origin. No public region, store listing, production signing, live billing or physical device certification is implied.
 
 [Running accounts and harbor services](docs/Services.md) describes the isolated server ledger, account transfer, report intake and store integrations. Store transactions require signed device tests against provider sandboxes. The project includes profile decorations, block controls and reports. A staffed moderation operation, platform attestation and public service availability remain outside the tested build. Read the [release limits](docs/Verification.md) before operating a public region.
