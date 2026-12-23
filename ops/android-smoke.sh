@@ -16,7 +16,16 @@ if [[ ! -w /dev/kvm ]]; then
 fi
 os='system-images;android-35;google_apis;x86_64'
 sdkmanager --install "platform-tools" "emulator" "$os" > "$RUNNER_TEMP/sdk.log" || { tail -30 "$RUNNER_TEMP/sdk.log"; exit 1; }
-echo no | avdmanager create avd --name CastawayTest --package "$os" --force --device pixel_6
+export ANDROID_USER_HOME="$HOME/.android"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+mkdir -p "$ANDROID_AVD_HOME"
+echo no | avdmanager create avd --name CastawayTest --package "$os" --force --device pixel_6 --path "$ANDROID_AVD_HOME/CastawayTest.avd"
+test -f "$ANDROID_AVD_HOME/CastawayTest.avd/config.ini"
+if [[ ! -s "$ANDROID_AVD_HOME/CastawayTest.ini" ]]; then
+  printf 'avd.ini.encoding=UTF-8\npath=%s/CastawayTest.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/CastawayTest.ini"
+fi
+emulator -list-avds
 adb start-server
 emulator -avd CastawayTest -no-window -no-snapshot -gpu swiftshader -no-boot-anim -no-audio -camera-back none -camera-front none -cores 2 -memory 3072 > "$RUNNER_TEMP/device.log" 2>&1 &
 emulator_pid=$!
@@ -34,6 +43,7 @@ for n in $(seq 1 110); do
   sleep 2
 done
 adb shell getprop sys.boot_completed | grep -q 1
+adb shell wm dismiss-keyguard || true
 adb shell input keyevent 82
 adb shell wm user-rotation lock 1
 adb shell settings put system screen_off_timeout 900000
