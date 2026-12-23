@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: castaway-build-${{ github.ref }}
+  group: castaway-package-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -106,7 +106,7 @@ jobs:
     name: iOS Simulator app
     needs: web
     # Standard Apple silicon macOS image with Xcode 26.
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
@@ -119,6 +119,9 @@ jobs:
       - name: Create and synchronize the Swift Package Manager project
         working-directory: native
         run: |
+          xcode=$(python3 -c 'import glob; print(sorted(glob.glob("/Applications/Xcode_26*.app"))[-1])')
+          export DEVELOPER_DIR="$xcode/Contents/Developer"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           xcodebuild -version
           npm ci --ignore-scripts --no-audit --no-fund
           npm run stage
@@ -149,3 +152,27 @@ jobs:
           compression-level: 0
           retention-days: 2
           if-no-files-found: error
+
+  handset:
+    name: Launch Android and inspect the first voyage
+    needs: android
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: Castaway-Android-debug
+          path: handset
+      - name: Install APK and exercise first landing on a fresh API 34 emulator
+        run: bash ops/android-smoke.sh
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: Android-screen-checks
+          path: checks/
+          retention-days: 2
+          if-no-files-found: warn

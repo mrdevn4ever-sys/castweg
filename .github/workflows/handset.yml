@@ -6,11 +6,6 @@ on:
         description: Castaway build run containing the Android APK
         required: true
         type: string
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/handset.yml'
-      - 'ops/android-smoke.sh'
 permissions:
   contents: read
   actions: read
@@ -27,12 +22,8 @@ jobs:
         id: select
         env:
           SELECTED: ${{ inputs.build }}
-          GH_TOKEN: ${{ github.token }}
         run: |
           id="$SELECTED"
-          if [[ -z "$id" ]]; then
-            id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=Castaway-Android-debug&per_page=50" --jq '[.artifacts[] | select(.expired==false and .workflow_run.head_branch=="main" and .workflow_run.repository_id==.workflow_run.head_repository_id)] | max_by(.created_at) | .workflow_run.id')
-          fi
           [[ $id =~ ^[0-9]+$ ]]
           echo "id=$id" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v8

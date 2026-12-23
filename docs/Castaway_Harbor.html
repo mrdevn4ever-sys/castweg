@@ -1352,6 +1352,7 @@ uniform float time;
 uniform float sea;
 out highp vec3 pos;
 out highp vec4 dye;
+flat out highp int surface;
 out highp vec3 softNormal;
 void main(){
   pos=pt;dye=paint;softNormal=vec3(0.);
@@ -1363,6 +1364,9 @@ void main(){
     softNormal=normalize(N);
     dye.a=7.;
   }
+  // Surface IDs are categorical. Interpolating them can switch the shader
+  // at individual pixels on mobile drivers, exposing the triangle grid.
+  surface=int(dye.a+.5);
   if(paint.a==2.) {
     pos.y+=sea+.036*sin(pt.x*1.72+pt.z*2.2+time*1.48)+.034*cos(pt.x*.89-pt.z*3.1-time*1.8);
   }
@@ -1371,13 +1375,15 @@ void main(){
 const depth=`#version 300 es
 precision highp float;
 in highp vec4 dye;
-void main(){if(dye.a==6.)discard;}`
+flat in highp int surface;
+void main(){if(surface==6)discard;}`
 const frag=`#version 300 es
 precision highp float;
 precision highp sampler2DShadow;
 in highp vec3 pos;
 in highp vec3 softNormal;
 in highp vec4 dye;
+flat in highp int surface;
 uniform mat4 lightVP;
 uniform sampler2DShadow shadows;
 uniform sampler2D sight;
@@ -1416,7 +1422,7 @@ float shade(vec3 N){
 }
 void main(){
  vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
- if(dye.a==7.&&dot(softNormal,softNormal)>.05){
+ if(surface==7&&dot(softNormal,softNormal)>.05){
   vec3 sn=normalize(softNormal);
   n=normalize(mix(n,dot(sn,n)<0.?-sn:sn,.91));
  }
@@ -1433,7 +1439,7 @@ void main(){
  float hi=detail*(1.-smoothstep(.046,.145,pix));
  float spec=pow(max(dot(reflect(-sun,n),eye),0.),16.);
  col+=spec*vec3(.067,.061,.046)*light;
- if(dye.a<.5){
+ if(surface==0){
   vec2 wood=mix(uv,vec2(q.x,q.y*.84+pos.y*.63),slope);
   float wear=noise(uv*6.7)*.63+noise(wood*vec2(4.1,39.))*.37;
   float grain=noise(wood*vec2(18.,78.)+wear*2.);
@@ -1442,7 +1448,7 @@ void main(){
   col*=1.-ao*.35*(1.-contact);
   col+=vec3(.018,.015,.009)*smoothstep(.6,.87,wear);
  }
- if(dye.a==7.){
+ if(surface==7){
   float rim=pow(1.-max(0.,dot(eye,n)),3.);
   float edgeLight=pow(max(0.,dot(n,normalize(eye+sun))),28.);
   float nap=noise(uv*77.)-.5;
@@ -1451,7 +1457,7 @@ void main(){
   col=col*(.97+.086*nap)+warmth+vec3(.056,.076,.094)*rim+vec3(.055,.044,.033)*edgeLight*light;
   col*=.79+.21*smoothstep(.68,1.11,pos.y);
  }
- if(dye.a==4.){
+ if(surface==4){
   vec2 leaf=vec2(q.x+pos.y*.37,q.y-pos.y*.81)*8.5;
   float shape=noise(leaf*.68),tuft=noise(leaf*1.81+shape*.6);
   float glint=noise(leaf*4.1);
@@ -1461,13 +1467,13 @@ void main(){
   col+=vec3(.18,.168,.065)*smoothstep(.51,.82,foliage)*light;
   col*=vec3(.93,.94,.95)*(.89+.11*smoothstep(.68,2.2,pos.y));
  }
- if(dye.a==5.){
+ if(surface==5){
   float veins=noise(uv*4.3+noise(uv*8.7)*.8);
   col*=.77+.38*veins+.14*noise(uv*42.);
   col+=vec3(.055,.054,.041)*smoothstep(.63,.8,veins);
   col=mix(col,col*vec3(.68,.83,.6),smoothstep(.48,.79,noise(q*3.1))*slope);
  }
- if(dye.a==3.){
+ if(surface==3){
   float turf=noise(q*2.03);
   float clump=noise(q*5.8+vec2(turf*.9));
   float grit=noise(q*vec2(14.,18.)+clump);
@@ -1482,7 +1488,7 @@ void main(){
   float wet=1.-smoothstep(sea+.035,sea+.53,pos.y);
   col=mix(col,col*vec3(.67,.75,.79)+.065*spec,wet);
  }
- if(dye.a==2.){
+ if(surface==2){
   float g=noise(vec2(q.x*.76,q.y*1.32+time*.41))+.49*noise(q*vec2(3.1,5.4)-time*.53);
   float coast=pos.z-(30.-sea*(4./.48));
   for(int j=0;j<8;j++)if(reefs[j].z>0.)coast=min(coast,(length(reefs[j].xy-q)-reefs[j].z*.84)*2.2);
@@ -1506,12 +1512,12 @@ void main(){
    col+=vec3(1.,.42,.09)*(.24+night*.65)*max(0.,1.-d*.39)*fires[j].z;
  }
  float opacity=1.;
- if(dye.a==6.){
+ if(surface==6){
   float density=noise(uv*8.+vec2(time*.08,-time*.37))*.66+noise(uv*18.-time*.5)*.34;
   opacity=(.026+.128*density)*(.28+.72*abs(dot(n,eye)));
   col=dye.rgb*mix(vec3(1.05,1.02,.99),vec3(.48,.53,.57),night)*(.85+.3*density);
  }
- if(dye.a==1.) col=dye.rgb*(1.1+.08*sin(time*5.+pos.x));
+ if(surface==1) col=dye.rgb*(1.1+.08*sin(time*5.+pos.x));
  float fog=mask.r;
  col+=vec3(.21,.086,.017)*night*ao*smoothstep(.4,1.,pos.y);
  float lim=min(min(q.x,80.-q.x),min(q.y,48.-q.y));

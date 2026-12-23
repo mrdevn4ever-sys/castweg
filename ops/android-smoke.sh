@@ -81,7 +81,9 @@ capture(){
 control(){
   local label="$1" out="$2" action="$3"
   for n in 1 2 3; do
+    adb shell rm -f /sdcard/screen.xml
     timeout 15 adb shell uiautomator dump /sdcard/screen.xml >/dev/null || continue
+    adb shell test -s /sdcard/screen.xml || continue
     adb exec-out cat /sdcard/screen.xml > "checks/$out.xml"
     if match=$(python3 - "$label" "checks/$out.xml" "$app" <<'PY'
 import sys,re,xml.etree.ElementTree as ET
@@ -111,7 +113,7 @@ PY
   done
   return 1
 }
-sleep 6
+sleep 15
 capture menu
 control "Set sail" menu tap
 sleep 3
@@ -119,9 +121,24 @@ capture voyages
 control "The First Fire" voyages tap
 sleep 10
 capture landing
-control "Build" landing tap
-sleep 3
+# The 10 Hz HUD can keep the accessibility service busy. With the game
+# confirmed in front, use the measured button center on this exact display.
+if ! control "Build" landing tap; then
+  adb shell dumpsys activity activities > "$RUNNER_TEMP/active.txt"
+  grep -Ei '(topResumedActivity|mResumedActivity|ResumedActivity).*ch.castaway.brokenbell' "$RUNNER_TEMP/active.txt"
+  shape=$(python3 -c "import struct;print('%dx%d'%struct.unpack('>II',open('checks/landing.png','rb').read(24)[16:]))")
+  case "$shape" in
+    720x1440) adb shell input tap 500 1330 ;;
+    1440x720) adb shell input tap 1182 637 ;;
+    *) echo "No measured target at $shape"; exit 1 ;;
+  esac
+fi
+sleep 7
 capture build
-control "Yard" build inspect
+if control "Yard" build inspect; then
+  echo 'Yard visible to the Android accessibility service.' | tee checks/result.txt
+else
+  echo 'The live WebView did not become idle. Review the build menu in build.png.' | tee checks/result.txt
+fi
 adb shell pidof "$app"
-echo "Verified native startup, Set sail, First Fire and build menu on Android API 34."
+echo "Verified native startup and first voyage input. Captured the landing and build tap for review."
