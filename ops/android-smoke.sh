@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Disposable CI runner only. Install the exact APK from a completed packaging job.
+set -euo pipefail
+: "${ANDROID_HOME:?This check requires the Android SDK}"
+[[ "${GITHUB_ACTIONS:-}" == true ]]
+export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+app=ch.castaway.brokenbell
+apk=handset/Castaway-debug.apk
+mkdir -p checks
+sha256sum "$apk" | tee checks/apk.txt
+unzip -p "$apk" assets/public/start.js | grep -Fx 'window.SOLO=true'
+test -e /dev/kvm
+if [[ ! -w /dev/kvm ]]; then
+  sudo chgrp "$(id -gn)" /dev/kvm
+  sudo chmod g+rw /dev/kvm
+fi
+os='system-images;android-35;google_apis;x86_64'
+sdkmanager --install "platform-tools" "emulator" "$os" > "$RUNNER_TEMP/sdk.log" || { tail -30 "$RUNNER_TEMP/sdk.log"; exit 1; }
+echo no | avdmanager create avd --name CastawayTest --package "$os" --force --device pixel_6
+adb start-server
+emulator -avd CastawayTest -no-window -no-snapshot -gpu swiftshader -no-boot-anim -no-audio -camera-back none -camera-front none -cores 2 -memory 3072 > "$RUNNER_TEMP/device.log" 2>&1 &
+emulator_pid=$!
+cleanup(){
+  if adb get-state >/dev/null 2>&1; then
+    adb logcat -d -s AndroidRuntime:E Capacitor/Console:E chromium:E > checks/errors.txt || true
+    adb emu kill >/dev/null 2>&1 || true
+  fi
+  tail -15 "$RUNNER_TEMP/device.log"
+}
+trap cleanup EXIT
+for n in $(seq 1 110); do
+  kill -0 "$emulator_pid" || exit 1
+  if [[ $(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true) == 1 ]]; then break; fi
+  sleep 2
+done
+adb shell getprop sys.boot_completed | grep -q 1
+adb shell input keyevent 82
+adb shell wm user-rotation lock 1
+adb shell settings put system screen_off_timeout 900000
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
+adb install -r "$apk"
+adb logcat -c
+adb shell am start -W -n "$app/.MainActivity"
+capture(){
+  adb shell pidof "$app"
+  adb exec-out screencap -p > "checks/$1.png"
+  test -s "checks/$1.png"
+}
+# Read the game's native accessibility surface. Never accept a tap in a
+# different package. Record the tree with each frame to review tap targets.
+control(){
+  local label="$1" out="$2" action="$3"
+  for n in 1 2 3; do
+    timeout 15 adb shell uiautomator dump /sdcard/screen.xml >/dev/null || continue
+    adb exec-out cat /sdcard/screen.xml > "checks/$out.xml"
+    if match=$(python3 - "$label" "checks/$out.xml" "$app" <<'PY'
+import sys,re,xml.etree.ElementTree as ET
+label,path,package=sys.argv[1:]
+tree=ET.parse(path)
+for e in tree.iter("node"):
+    if e.get("package")!=package: continue
+    title=(e.get("text","")+" "+e.get("content-desc","")).strip().lower()
+    if label.lower() not in title: continue
+    x,y,a,b=map(int,re.findall(r"-?\d+",e.get("bounds")))
+    if a>x and b>y:
+        print((x+a)//2,(y+b)//2)
+        break
+else:
+    print([e.get("text") for e in tree.iter("node") if e.get("text")][:30],file=sys.stderr)
+    sys.exit(1)
+PY
+    ); then
+      echo "$label at $match"
+      if [[ "$action" == tap ]]; then
+        read -r x y <<< "$match"
+        adb shell input tap "$x" "$y"
+      fi
+      return 0
+    fi
+    sleep 3
+  done
+  return 1
+}
+sleep 9
+capture menu
+control "Set sail" menu tap
+sleep 3
+capture voyages
+control "The First Fire" voyages tap
+sleep 10
+capture landing
+control "Build" landing tap
+sleep 3
+capture build
+control "Yard" build inspect
+adb shell pidof "$app"
+echo "Verified native startup, Set sail, First Fire and build menu on Android API 35."
