@@ -130,12 +130,13 @@ if ! control "Build" landing tap; then
   grep -Ei '(topResumedActivity|mResumedActivity|ResumedActivity).*ch.castaway.brokenbell' "$RUNNER_TEMP/active.txt"
   shape=$(python3 -c "import struct;print('%dx%d'%struct.unpack('>II',open('checks/landing.png','rb').read(24)[16:]))")
   case "$shape" in
-    720x1440) adb shell input tap 500 1330 ;;
-    1440x720) adb shell input tap 1182 637 ;;
+    720x1440) adb shell input swipe 500 1330 500 1330 125 ;;
+    1440x720) adb shell input swipe 1182 637 1182 637 125 ;;
     *) echo "No measured target at $shape"; exit 1 ;;
   esac
 fi
-sleep 7
+# On a software GPU a new frame may arrive after the tap has returned.
+sleep 24
 capture build
 if control "Yard" build inspect; then
   echo 'Yard visible to the Android accessibility service.' | tee checks/result.txt
