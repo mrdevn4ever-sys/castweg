@@ -1,0 +1,233 @@
+{
+  "host": {
+    "node": "v24.24.0",
+    "platform": "linux",
+    "arch": "x64",
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C"
+  },
+  "map": "Sounding Bay",
+  "viewportCssPixels": [
+    850,
+    390
+  ],
+  "cameras": {
+    "opening": {
+      "x": 8.4,
+      "y": 15.4,
+      "yaw": -0.42,
+      "pitch": 0.795
+    },
+    "crowd": {
+      "x": 40,
+      "y": 18,
+      "yaw": 0,
+      "pitch": 0.795
+    }
+  },
+  "zoomUnit": "CSS pixels per tile",
+  "warmupFramesPerCase": 12,
+  "measuredFramesPerCase": 50,
+  "fixtures": {
+    "opening": "First player filtered starting view. Idle units, animated settlement.",
+    "crowd": "Synthetic full map. Each side has 42 moving Runners in a six-by-seven formation, one Hall, six Lodges and two Docks at legal sites. Sail age. Regular camera culling and detail selection apply."
+  },
+  "method": "World3D.scene with reused mesh and Motion caches. Advance the presentation clock at 30 Hz and snapshots at 10 Hz in both settings. Validate every emitted vertex and transform stack outside the timed call. Median averages the middle pair. P95 uses nearest rank.",
+  "timing": "cpuMs is Node main-thread user plus system time. elapsedMs is elapsed host time. Both exclude fixed mesh creation, simulation, network, HUD, texture updates, GPU transfer and drawing. These measurements cannot predict mobile frame rate.",
+  "triangles": "Independent maxima per pass. Main includes earth, water and dynamic geometry. Shadow uses earth and opaque dynamic geometry on refresh frames.",
+  "fixedTriangles": {
+    "standard": {
+      "earth": 250208,
+      "water": 20336
+    },
+    "reduced": {
+      "earth": 111442,
+      "water": 5084
+    }
+  },
+  "results": [
+    {
+      "fixture": "opening",
+      "zoom": 18,
+      "quality": "standard",
+      "unitsSupplied": 1,
+      "structuresSupplied": 1,
+      "structuresCached": 1,
+      "cpuMs": {
+        "median": 3.058,
+        "p95": 4.636,
+        "max": 5.707
+      },
+      "elapsedMs": {
+        "median": 3.5,
+        "p95": 5.057,
+        "max": 12.866
+      },
+      "peakTriangles": {
+        "dynamic": 12782,
+        "mainPass": 283326,
+        "shadowPass": 262990
+      }
+    },
+    {
+      "fixture": "opening",
+      "zoom": 18,
+      "quality": "reduced",
+      "unitsSupplied": 1,
+      "structuresSupplied": 1,
+      "structuresCached": 1,
+      "cpuMs": {
+        "median": 1.378,
+        "p95": 1.981,
+        "max": 4.378
+      },
+      "elapsedMs": {
+        "median": 1.371,
+        "p95": 2.057,
+        "max": 4.37
+      },
+      "peakTriangles": {
+        "dynamic": 6801,
+        "mainPass": 123327,
+        "shadowPass": 118243
+      }
+    },
+    {
+      "fixture": "opening",
+      "zoom": 110,
+      "quality": "standard",
+      "unitsSupplied": 1,
+      "structuresSupplied": 1,
+      "structuresCached": 1,
+      "cpuMs": {
+        "median": 11.63,
+        "p95": 13.414,
+        "max": 18.008
+      },
+      "elapsedMs": {
+        "median": 11.69,
+        "p95": 13.397,
+        "max": 18.089
+      },
+      "peakTriangles": {
+        "dynamic": 33248,
+        "mainPass": 303792,
+        "shadowPass": 283456
+      }
+    },
+    {
+      "fixture": "opening",
+      "zoom": 110,
+      "quality": "reduced",
+      "unitsSupplied": 1,
+      "structuresSupplied": 1,
+      "structuresCached": 1,
+      "cpuMs": {
+        "median": 1.16,
+        "p95": 4.044,
+        "max": 11.631
+      },
+      "elapsedMs": {
+        "median": 1.163,
+        "p95": 4.033,
+        "max": 11.489
+      },
+      "peakTriangles": {
+        "dynamic": 5769,
+        "mainPass": 122295,
+        "shadowPass": 117211
+      }
+    },
+    {
+      "fixture": "crowd",
+      "zoom": 18,
+      "quality": "standard",
+      "unitsSupplied": 84,
+      "structuresSupplied": 18,
+      "structuresCached": 14,
+      "cpuMs": {
+        "median": 9.282,
+        "p95": 15.991,
+        "max": 195.965
+      },
+      "elapsedMs": {
+        "median": 9.411,
+        "p95": 16.007,
+        "max": 195.98
+      },
+      "peakTriangles": {
+        "dynamic": 108196,
+        "mainPass": 378740,
+        "shadowPass": 358404
+      }
+    },
+    {
+      "fixture": "crowd",
+      "zoom": 18,
+      "quality": "reduced",
+      "unitsSupplied": 84,
+      "structuresSupplied": 18,
+      "structuresCached": 14,
+      "cpuMs": {
+        "median": 7.182,
+        "p95": 30.782,
+        "max": 40.512
+      },
+      "elapsedMs": {
+        "median": 7.196,
+        "p95": 30.795,
+        "max": 40.515
+      },
+      "peakTriangles": {
+        "dynamic": 67508,
+        "mainPass": 184034,
+        "shadowPass": 178950
+      }
+    },
+    {
+      "fixture": "crowd",
+      "zoom": 110,
+      "quality": "standard",
+      "unitsSupplied": 84,
+      "structuresSupplied": 18,
+      "structuresCached": 0,
+      "cpuMs": {
+        "median": 17.421,
+        "p95": 24.797,
+        "max": 33.339
+      },
+      "elapsedMs": {
+        "median": 17.639,
+        "p95": 24.856,
+        "max": 33.32
+      },
+      "peakTriangles": {
+        "dynamic": 69132,
+        "mainPass": 339676,
+        "shadowPass": 319340
+      }
+    },
+    {
+      "fixture": "crowd",
+      "zoom": 110,
+      "quality": "reduced",
+      "unitsSupplied": 84,
+      "structuresSupplied": 18,
+      "structuresCached": 0,
+      "cpuMs": {
+        "median": 6.642,
+        "p95": 14.6,
+        "max": 21.344
+      },
+      "elapsedMs": {
+        "median": 6.803,
+        "p95": 14.699,
+        "max": 21.432
+      },
+      "peakTriangles": {
+        "dynamic": 46356,
+        "mainPass": 162882,
+        "shadowPass": 157798
+      }
+    }
+  ]
+}

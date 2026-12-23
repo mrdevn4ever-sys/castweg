@@ -221,10 +221,11 @@ function fields(g,map=0,low=false){
  }
  g.material=saved
 }
-function crew(g,b,side,t,low=false){
+function crew(g,b,side,t,low=false,near=()=>true,zoom=24){
  const map=b.map||0
  for(let s=0;s<2;s++){
   const x=mx(s,millX)
+  if(!near({x,y:millZ},7))continue
   g.push(x,land(x,millZ,map),millZ,s?-.213:.213)
   sails(g,low?0:t,low)
   g.pop()
@@ -239,8 +240,9 @@ function crew(g,b,side,t,low=false){
   const z=[15.53,17.17,16.197,17.741,15.537][i]
   let yaw=running?Math.atan2(-.1,cos(time*.72+i*.54)):i===0||i===4?1.498:-1.501
   const x=mx(s,u)
+  if(!near({x,y:z},2.4))continue
   g.push(x,land(x,z,map)+.013,z,s?PI-yaw:yaw,.849)
-  Actors3D.unit(g,{id:1120+i,k:'Worker',s:0,farm:true,carry:running,age:b.p?.[s]?.age??0},time,running,false,low)
+  Actors3D.unit(g,{id:1120+i,k:'Worker',s:0,farm:true,carry:running,age:b.p?.[s]?.age??0},time,running,false,low||zoom<22)
   g.pop()
  }
 }

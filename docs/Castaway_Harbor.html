@@ -1591,27 +1591,48 @@ function fieldTexture(b,side,full=false){
 }
 // Octahedral encoding fits the quantized normal into the spare material channel.
 // Shared vertices are welded within a single moving model, never across two soldiers.
+// Reuse a sparse table with generation stamps. Store the table offset directly
+// in the material lane until the second pass. This avoids allocating one array
+// per unique vertex across a crowd, including all its hands and facial detail.
+let pool=null
 function smoothModel(g,start){
- const d=g.buf,keys=new Map()
+ const d=g.buf
+ if(g.used===start)return
+ const n=(g.used-start)/7
+ if(!pool||pool.size<n*1.5){
+  const size=2**Math.ceil(Math.log2(Math.max(2048,n*1.5)))
+  pool={size,epoch:0,stamp:new Uint32Array(size),key:new Float64Array(size),
+    x:new Float64Array(size),y:new Float64Array(size),z:new Float64Array(size),
+    list:new Uint32Array(size),code:new Uint32Array(size)}
+ }
+ const {size,stamp,key,x:xx,y:yy,z:zz,list,code}=pool
+ if(pool.epoch===4294967295){stamp.fill(0);pool.epoch=0}
+ const mask=size-1,epoch=++pool.epoch
+ let count=0
  for(let i=start;i<g.used;i+=21){
   if(d[i+6]!==7)continue
   const ax=d[i+7]-d[i],ay=d[i+8]-d[i+1],az=d[i+9]-d[i+2]
   const bx=d[i+14]-d[i],by=d[i+15]-d[i+1],bz=d[i+16]-d[i+2]
   const x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx
   for(let j=i;j<i+21;j+=7){
-   const key=Math.round(d[j]*4096)*17179869184+Math.round(d[j+1]*4096)*262144+Math.round(d[j+2]*4096)
-   let group=keys.get(key)
-   if(!group){group=[0,0,0];keys.set(key,group)}
-   group[0]+=x;group[1]+=y;group[2]+=z;group.push(j+6)
+   const a=Math.round(d[j]*4096),b=Math.round(d[j+1]*4096),c=Math.round(d[j+2]*4096)
+   const k=a*17179869184+b*262144+c
+   let p=(Math.imul(a,73856093)^Math.imul(b,19349663)^Math.imul(c,83492791))&mask
+   while(stamp[p]===epoch&&key[p]!==k)p=(p+1)&mask
+   if(stamp[p]!==epoch){
+    stamp[p]=epoch;key[p]=k;xx[p]=x;yy[p]=y;zz[p]=z;list[count++]=p
+   }else{xx[p]+=x;yy[p]+=y;zz[p]+=z}
+   d[j+6]=-p-1
   }
  }
- for(const a of keys.values()){
-  const scale=1/(Math.abs(a[0])+Math.abs(a[1])+Math.abs(a[2])||1)
-  let x=a[0]*scale,y=a[1]*scale
-  if(a[2]<0){const t=x;x=(1-Math.abs(y))*(x<0?-1:1);y=(1-Math.abs(t))*(y<0?-1:1)}
-  const code=10+Math.round((x+1)*1023.5)+2048*Math.round((y+1)*1023.5)
-  for(let j=3;j<a.length;j++)d[a[j]]=code
+ for(let i=0;i<count;i++){
+  const j=list[i]
+  const scale=1/(Math.abs(xx[j])+Math.abs(yy[j])+Math.abs(zz[j])||1)
+  let x=xx[j]*scale,y=yy[j]*scale
+  if(zz[j]<0){const t=x;x=(1-Math.abs(y))*(x<0?-1:1);y=(1-Math.abs(t))*(y<0?-1:1)}
+  code[j]=10+Math.round((x+1)*1023.5)+2048*Math.round((y+1)*1023.5)
  }
+ for(let j=start+6;j<g.used;j+=7)if(d[j]<0)d[j]=code[-d[j]-1]
 }
 const blend=(a,z,f)=>a+(z-a)*f
 const clamp01=x=>Math.max(0,Math.min(1,x))
@@ -1842,7 +1863,7 @@ function scene(b,side,now,low,motion,g=new Mesh(18000)){
     if(!isNear({x,y:z},3))continue
     g.push(x,elevation(b,x,z),z,-Math.atan2(d,a)+(cos(t*1.45+Math.PI*j+k)>0?0:Math.PI),.77)
     const mark=g.used
-    Actors3D.unit(g,{s:0,k:'Worker',id,age,close:motion.zoom>65&&!low},t+j,true,false,low)
+    Actors3D.unit(g,{s:0,k:'Worker',id,age,close:motion.zoom>65&&!low&&isNear({x,y:z},.6)},t+j,true,false,low||motion.zoom<22)
     if(!low&&motion.zoom>38)smoothModel(g,mark)
     g.pop()
    }
@@ -1852,6 +1873,28 @@ function scene(b,side,now,low,motion,g=new Mesh(18000)){
   g.push(f.x,fixedY(f),f.y)
   Structures3D.fire(g,{...f,s:seat(f)},t,Sim.high(b.t));g.pop()
  }
+ // Stop paying for hand details on the edge of a large formation. Keep the
+ // silhouettes animated at every level. The previous center group gets a
+ // small preference to avoid toggling detail whenever two soldiers cross.
+ const closeSet=new Set(),mediumSet=new Set(),C=motion.view
+ const active=draws.concat(motion.strikes.filter(q=>q.dead&&now-q.at<1690&&!Sim.buildings[q.k]))
+ const crowded=active.length>12&&C&&motion.zoom>28&&!low
+ if(crowded){
+  const rank=[]
+  for(const u of active){
+   const q=screen(C,u.x,fixedY(u)+.93,u.y)
+   if(q.x< -motion.zoom||q.y< -motion.zoom||q.x>C.W+motion.zoom||q.y>C.H+motion.zoom)continue
+   const d=(q.x-C.W*.5)**2+(q.y-C.H*.5)**2
+   rank.push({id:u.id,d:d*(motion.detail?.has(u.id)?.8:1)})
+  }
+  rank.sort((a,b)=>a.d-b.d||a.id-b.id)
+  const high=rank.length>13?3:rank.length>7?5:7
+  for(let i=0;i<Math.min(rank.length,10);i++){
+   if(i<high)closeSet.add(rank[i].id)
+   mediumSet.add(rank[i].id)
+  }
+ }
+ motion.detail=closeSet
  function renderActor(u,death=0){
   const ship=mobileKind(u.k)==='Ship',heavy=ship||mobileKind(u.k)==='Siege'
   const y=ship?h+.048+.04*sin(u.id+t*2):fixedY(u)
@@ -1863,8 +1906,32 @@ function scene(b,side,now,low,motion,g=new Mesh(18000)){
   const roll=ship?.026*cos(t*1.9+u.id)+f*.058:heavy?death*.35:f*.132+fall*1.52
   const visible=isNear(u,heavy?3.85:2.15)
   if(!visible&&!isNear(u,5.1))return
-  const close=!low&&motion.zoom>58&&visible
-  const simple=low||!visible||(!close&&draws.length>36)
+  const close=!low&&motion.zoom>58&&visible&&(!crowded||closeSet.has(u.id))
+  const simple=low||!visible||(crowded?!mediumSet.has(u.id):!close&&draws.length>36)
+  // Reuse distant poses briefly. World positions are still interpolated on
+  // every frame. Blows, recoil, direction changes and casualties never wait.
+  if(simple&&!heavy&&!death&&!f&&!u.attacking&&!u.wind&&u.k!=='Boar'){
+   const state=motion.states.get(u.id)
+   if(state){
+    const era=b.p[u.s]?.age??u.era
+    let baked=state.pose
+    const period=u.moving?82:184
+    const phase=Math.floor((now+u.id*31)/period)
+    if(!baked||baked.k!==u.k||baked.phase!==phase||baked.era!==era||
+       baked.moving!==u.moving||Math.abs(baked.yaw-u.yaw)>.07||baked.s!==u.s){
+     const form=baked?.form||new Mesh(880)
+     form.reset();form.push(0,0,0,u.yaw)
+     Actors3D.unit(form,{...u,s:seat(u),age:era,close:false,fall:0,strike:0},
+       now*.001+u.id*.137,!!u.moving,false,true)
+     form.pop()
+     baked=state.pose={form,yaw:u.yaw,era,k:u.k,s:u.s,phase,moving:u.moving}
+    }
+    const offset=g.used
+    g.append(baked.form.data())
+    for(let i=offset;i<g.used;i+=7){g.buf[i]+=u.x;g.buf[i+1]+=y;g.buf[i+2]+=u.y}
+    return
+   }
+  }
   const mark=g.used
   g.push(u.x-cos(u.yaw)*shift,y+rise-.76*sink,u.y+sin(u.yaw)*shift,u.yaw,1,lean,roll)
   Actors3D.unit(g,{...u,s:seat(u),age:b.p[u.s]?.age??u.era,close,fall},t+u.id*.137,!!u.moving&&!death,!!u.attacking&&!death,simple)
@@ -1902,7 +1969,7 @@ function scene(b,side,now,low,motion,g=new Mesh(18000)){
  }
  draws.impacts=motion.strikes
  if(b.port)Port3D.props(g,b,t,low)
- Farm3D.crew(g,b,side,t,low)
+ Farm3D.crew(g,b,side,t,low,isNear,motion.zoom)
  if(g.stack.length)throw Error('Unclosed model transform')
  return {g,draws,solid:separateSmoke(g)}
 }
@@ -4653,10 +4720,11 @@ function fields(g,map=0,low=false){
  }
  g.material=saved
 }
-function crew(g,b,side,t,low=false){
+function crew(g,b,side,t,low=false,near=()=>true,zoom=24){
  const map=b.map||0
  for(let s=0;s<2;s++){
   const x=mx(s,millX)
+  if(!near({x,y:millZ},7))continue
   g.push(x,land(x,millZ,map),millZ,s?-.213:.213)
   sails(g,low?0:t,low)
   g.pop()
@@ -4671,8 +4739,9 @@ function crew(g,b,side,t,low=false){
   const z=[15.53,17.17,16.197,17.741,15.537][i]
   let yaw=running?Math.atan2(-.1,cos(time*.72+i*.54)):i===0||i===4?1.498:-1.501
   const x=mx(s,u)
+  if(!near({x,y:z},2.4))continue
   g.push(x,land(x,z,map)+.013,z,s?PI-yaw:yaw,.849)
-  Actors3D.unit(g,{id:1120+i,k:'Worker',s:0,farm:true,carry:running,age:b.p?.[s]?.age??0},time,running,false,low)
+  Actors3D.unit(g,{id:1120+i,k:'Worker',s:0,farm:true,carry:running,age:b.p?.[s]?.age??0},time,running,false,low||zoom<22)
   g.pop()
  }
 }
