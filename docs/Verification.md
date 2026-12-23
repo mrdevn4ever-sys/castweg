@@ -8,13 +8,17 @@ The checks ran on a Linux development host with Node.js 24.24.0. The raw results
 | --- | --- |
 | Rules | Four symmetric maps, opening through Sail, worker reassignment, refunds, reach, terrain, counters, combat, weather, fog, wildlife, captures, ties, AI, eight scripted voyages and replay |
 | Harbor | Every free project, resource ceilings, plan cancellation, saved progress, seven-day benefits, second lane, shared 115% limit, timed expiry, pause, exact resumption and offline catch-up |
-| Client | In-process input handlers for solo landing, placement, training, research, services, save state and replays. These tests use simulated controls. |
+| Client | In-process input handlers for solo landing, placement, training, research, services, save state and replays. Simulated controls exercise a cold restart from a saved battle, harbor tour, camera gestures, placement, context loss and restoration. The client uses a test graphics adapter for command submission. |
 | Online | Two isolated client instances, real local HTTP, compressed event streams, private duels, War vs Ranked matchmaking, rating and influence, streamed voyage, guest restrictions, reconnect, restart, backup and rollback checks |
 | Season | 33-island graph, simultaneous claims, broken routes, ties, UTC rollover, chart awards and season resets with a synthetic clock |
 | Packaging | Single-file asset completeness, script parsing, native asset staging, configured origins, local HTTP delivery, LAN address selection and service script preflight |
 | 3D | Four maps, camera projection through both tide states, finite mesh buffers, actor motion, visibility checks and geometry for each unit and building. See [the 3D notes](3D-Design.md). |
 | Audio | Synthesized music and effect scheduling, mute settings, reduced effects and page visibility with test audio and canvas adapters. |
-| Artwork | Three 1920 × 1080 frames and an eight-second 960 × 540 silent camera reel rendered through Mesa GLES 3 with game shaders and 4× MSAA. The harbor and battle arrangements are staged. Landing uses player fog. No HUD is composited. Settlement-Concept is a painting. Camp, Lantern-Feast and Sounding-Bay are earlier Canvas studies. |
+| Artwork | Seven 1600 × 900 frames and a 16-second 1088 × 612 silent reel rendered through Mesa GLES 3 with game shaders and 4× MSAA. The harbor, farm, night and battle arrangements are staged. The camp uses an empty Home ledger. Landing uses player fog. No HUD is composited. Settlement-Concept is a painting. Camp, Lantern-Feast and Sounding-Bay are earlier Canvas studies. |
+
+## Build evidence
+
+[GitHub Actions run 51288584824](https://github.com/mrdevn4ever-sys/castweg/actions/runs/51288584824) verified the mobile build pipeline with the earlier 3D art. An earlier run failed when the runner could not install SDK 37. Capacitor 8.7.2, SDK 36 and the macOS 26 runner built the Android debug APK and iOS Simulator application. The repository workflow repeats these checks on each public main push. Confirm that the run and downloadable packages match the current commit before testing. Debug keys are temporary. Simulator builds cannot run on a physical iPhone.
 
 ## Small-server sizing
 
@@ -30,8 +34,8 @@ An earlier 8-game collision test repeatedly missed the 100 ms target. The new lo
 
 ## Before public release
 
-1. On iOS Safari and Android Chrome, check small landscape screens, thumb reach, safe areas, selection while moving, zoom, audio after resume, local saves, interruption and reconnect. Verify Windows launcher behavior as well. The cloud browser could not connect to the development host. Browser layout and touch behavior remain unverified.
+1. On iOS Safari and Android Chrome, check small landscape screens, thumb reach, safe areas, selection while moving, zoom, audio after resume, local saves, interruption and reconnect. Verify Windows launcher behavior as well. Browser layout and touch behavior remain unverified.
 2. On a provisioned host, repeat the dense load case, connect four real clients, confirm live stream flush over TLS, force network changes and measure latency, CPU, memory, event-loop delay and backup recovery. Check the service under worker restart and a nearly full disk. Rehearse a release rollback without incompatible replay rules.
-3. Build, sign and test the two native clients. Validate device heat and frame rates across repeated 10-minute games. Instrument surrender frequency, spawn win rate, naval value, counter efficiency and actual battle length. Human balance still requires player matches.
+3. Sign release builds and test both native clients on real devices. Validate device heat and frame rates across repeated 10-minute games. Instrument surrender frequency, spawn win rate, naval value, counter efficiency and actual battle length. Human balance still requires player matches.
 4. Complete account recovery, server-verified purchases and refunds, Home reconciliation, account deletion and user safety workflows before accepting real payments or opening broad access. Review the working title and publish under cleared branding.
 5. New personal Google Play accounts created after 13 November 2023 require at least 12 continuously opted-in testers over 14 days before applying for production access. See [Google’s testing requirements](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en). The automated suite cannot satisfy that requirement.

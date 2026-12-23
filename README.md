@@ -2,11 +2,13 @@
 
 An original mobile strategy game in development. Build a shelter, send out a runner and decide whether to spend your first wood on troops or a fleet. The Shoal floods twice. Owning the crossing at low tide is only half the problem.
 
-[Watch the eight-second 3D reel](docs/Castaway_Reel.mp4) · [Game design document](docs/Castaway_GDD_1.1.pdf) · [3D design and controls](docs/3D-Design.md) · [Test report](docs/Verification.md)
+[Watch the 16-second 3D reel](docs/Castaway_Reel.mp4) · [Game design document](docs/Castaway_GDD_1.1.pdf) · [3D design and controls](docs/3D-Design.md) · [Test report](docs/Verification.md)
 
-![Coastal stronghold and shipwreck](docs/Harbor-3D.png)
+![Coastal stronghold and shipwreck](docs/Village-3D.png)
 
 The models, rigging, tide, shadows and lighting above come from the same JavaScript and shaders used in play. The village and skirmish are staged examples without the interface. The [opening scene](docs/Landing-3D.png) uses the first player's actual starting position and visibility.
+
+[First camp](docs/Camp-3D.png) · [Working fields](docs/Fields-3D.png) · [Harbor at night](docs/Night-3D.png) · [Army and fleet](docs/Harbor-3D.png)
 
 ![Taking the signal fire](docs/Battle-3D.png)
 
@@ -24,7 +26,7 @@ The models, rigging, tide, shadows and lighting above come from the same JavaScr
 - Tap a friendly unit, then a destination or an enemy. **Advance** fights along the route. **Hold** protects the local position. Double-tap to select a type. Hold empty ground for 280 ms, then drag to select a group. Hold a numbered button to bind a group. Drag to pan, pinch or use the mouse wheel to zoom. Twist with two fingers or use **Q** and **E** to rotate. Tap **N** to face north. The layers symbol changes the view angle. Tap the minimap to jump across the island.
 - Solo battles save to this browser every five simulation seconds. Use **Save and return home** to leave a checkpoint and **Continue** to restore it. Starting another local battle replaces the previous save. Leaving without saving or finishing clears it. Live matches use the server’s own recovery system.
 - After the first minute, uncontested fires score once per second. Reach 720 points, break the opposing Hall once the shield drops at 5:00 or lead at 9:00. A tie allows one extra minute. Surrender or disconnection may end a game earlier. At high tide, ships can take the Shoal.
-- **Harbor** is your persistent settlement. Its projects run independently of the match economy. The service test at the end of the list can simulate a second lane, faster work and faster extraction. These trials change the local save only. They never charge money. **Logbook** stores recent results and replays.
+- **Harbor** is your persistent settlement. Tap **Explore in 3D** to see the restoration from four angles. The scene reflects work completed on your device. Tap **Night** to change the lighting. Its projects run independently of the match economy. The service test at the end of the list can simulate a second lane, faster work and faster extraction. These trials change the local save only. They never charge money. **Logbook** stores recent results and replays.
 
 ## Play with a friend
 
@@ -56,7 +58,7 @@ node ops/crowd.mjs 2 600
 sh ops/install.sh --check
 ```
 
-On Linux with EGL, Mesa GLES 3 and Python 3, `node ops/preview.mjs ./previews --width=1920` renders the design frames. Add `--reel=./previews/flight.mp4` with FFmpeg and libx264 installed to record the staged presentation. The main simulation runs at ten updates per second.
+On Linux with EGL, Mesa GLES 3 and Python 3, `node ops/preview.mjs ./previews --width=1600` renders the design frames. Run `node ops/preview.mjs --reel=./previews/flight.mp4 --width=1088` with FFmpeg and libx264 installed to record the staged presentation. The main simulation runs at ten updates per second.
 
 ## Art and design
 
@@ -64,4 +66,4 @@ Read the [editable GDD](docs/Castaway_GDD_1.1.docx) together with the [3D addend
 
 ## Release status
 
-This project includes an implemented web client and a single-region game server. The GDD describes the intended full release. Real mobile compilation, distribution, performance on physical devices and public hosting are unverified. The store is limited to free local tests of the economy. There is no commercial checkout, server-side Home ledger, linked-account recovery, full cosmetic catalog, free-text chat, moderation service or device attestation. Please read **docs/Verification.md** before planning a public release.
+This project includes an implemented web client and a single-region game server. The GDD describes the intended full release. GitHub Actions builds a debug APK, an unsigned iOS Simulator app and the solo HTML. See [mobile test builds](native/README.md). Distribution, performance on physical devices and public hosting remain unverified. The store is limited to free local tests of the economy. There is no commercial checkout, server-side Home ledger, linked-account recovery, full cosmetic catalog, free-text chat, moderation service or device attestation. Please read **docs/Verification.md** before planning a public release.

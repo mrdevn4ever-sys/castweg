@@ -47,6 +47,7 @@ let prefs=load('prefs',{sound:true,low:false,left:false,big:false,tips:true})
 let home=load('home',Harbor.create()), progress=load('local',{voyages:0,bonuses:[],wins:0,losses:0,history:[]})
 const apiRoot=window.CASTAWAY_URL||'',guestKey=apiRoot?'guest.'+apiRoot:'guest'
 let online=!window.SOLO&&(!!apiRoot||/^https?:$/.test(location.protocol)),token=load(guestKey,''), status=null,pollId=0,stream=null,connected=false
+let tour=null,tourNight=false,tourCamera=0
 let b=null,raw=null,side=0,match=null,selected=[],build='',mode='move',rally=0,groups=[[],[],[]],multi=false,source=null,marker=null
 let panel='',detail='',noticeTimer, speed=1,paused=false,acc=0,frame=0,renderTime=0,hudCache='',previous=-1,rec=null,replay=null,results=null
 const maps=['Sounding Bay','Split Teeth','Salt Steps','Bell Inlet']
@@ -62,7 +63,7 @@ function audioInit(){coast?.unlock()}
 function sound(type){coast?.cue(type)}
 function syncAudio(){
  coast?.configure({music:prefs.music,sound:prefs.sound,low:prefs.low,
-  scene:document.hidden?'hidden':!b?'menu':paused||b.end?'paused':Sim.storm(b.t)?'storm':Sim.night(b.t)?'night':'battle'})
+  scene:document.hidden?'hidden':tour?(tourNight?'night':'battle'):!b?'menu':paused||b.end?'paused':Sim.storm(b.t)?'storm':Sim.night(b.t)?'night':'battle'})
 }
 let checkpoint=load('checkpoint',null),lastCheck=0,previousSound=null
 if(checkpoint?.version!==3||!checkpoint?.raw?.p?.length||checkpoint.raw.end||checkpoint.match?.id)checkpoint=null
@@ -190,7 +191,7 @@ function harbor(){
  const split=z.hands>home.time
  const on=split||z.quick>home.time||z.nets>home.time
  let badge=`<div class="row" id="harborStock">${cost(home.res.map(v=>Math.floor(v)))}<span class="spacer"></span>${btn('crew','Crew','people')}</div>`
- let body='<canvas aria-label="Your settlement" id="harborMap" width="1000" height="300"></canvas>'+badge+para('Workers gather while you are away. Each store holds 2,400. Battle supplies are separate.')
+ let body='<div class="harborScene"><canvas aria-label="Your settlement" id="harborMap" width="1000" height="300"></canvas>'+btn('tour','Explore in 3D','eye','major')+'</div>'+badge+para('Workers gather while you are away. Each store holds 2,400. Battle supplies are separate.')
  for(const job of jobs){
   const project=Harbor.projects[job.id]
   const label=home.paused===job?'Paused • resumes next':duration((job.end-home.time)/1000)
@@ -348,6 +349,7 @@ async function runReplay(id){
  start({...data,id:null},data)
 }
 function start(m,playback=null,restore=null){
+ if(tour)leaveTour(false)
  match=m;side=m.side;raw=m.id?null:Sim.create(m.map);b=Sim.view(raw||Sim.create(m.map),side)
  replay=playback;results=null;rec={inputs:[],index:0}
  selected=b.units.filter(u=>u.s===side).map(u=>u.id);build='';mode='move';rally=0;groups=[[],[],[]];multi=false
@@ -419,6 +421,41 @@ const canvas=$('field'),ctx=canvas.getContext('2d'),mini=$('mini'),mc=mini.getCo
 let cam={x:24,y:17,z:12,yaw:0,pitch:.9},W=0,H=0,dpr=1
 const sea=$('sea')
 let renderer=null,attempted=false
+// The tour borrows the battle renderer. Its snapshot never enters a match or checkpoint.
+const lookouts=[
+ ['Village',15,17.5,38,.46,.78],
+ ['Hall',8.9,15.4,15,-.33,.63],
+ ['Fields',22,16,20,.52,.72],
+ ['Shore',15,29.6,28,.32,.53]
+]
+function visit(n){
+ tourCamera=n
+ const [,x,y,width,yaw,pitch]=lookouts[n]
+ Object.assign(cam,{x,y,yaw,pitch,z:Math.max(W/width,H/(width*.92))})
+ bound()
+ change('tourViews',lookouts.map(([name],i)=>btn('visit:'+i,name,'',i===n?'on':'')).join(''))
+}
+function tourScene(){
+ tour=Port3D.snapshot(home,tourNight)
+ const age=Sim.ages[Harbor.age(home)].k
+ change('tourHead',btn('returnPort','Harbor','anchor')+`<strong>${age} · ${home.done.length}/19</strong>`+btn('light',tourNight?'Sunrise':'Night',tourNight?'eye':'time'))
+ syncAudio()
+}
+function enterTour(){
+ if(b||tour)return
+ $('harbor').hidden=true;$('battle').hidden=false
+ resize()
+ if(!renderer){$('battle').hidden=true;$('harbor').hidden=false;toast('3D needs WebGL 2. The harbor illustration is available.');return}
+ drag=null;touches.clear();dismiss()
+ $('battle').classList.toggle('tour',true);$('tourHead').hidden=$('tourViews').hidden=false
+ tourNight=home.lit>home.time
+ tourScene();visit(0);sound('bell')
+}
+function leaveTour(open=true){
+ tour=null;touches.clear();drag=null
+ $('battle').classList.toggle('tour',false);$('tourHead').hidden=$('tourViews').hidden=true
+ landing();if(open)harbor()
+}
 function updateCompass(){
  $('compass').hidden=!renderer
  if(renderer)change('compass',`<button data-action="north" aria-label="Face north" title="Face north"><span id="north">N</span></button><button data-action="tilt" aria-label="Change camera tilt" title="Camera tilt">${icon('tilt')}</button>`)
@@ -426,6 +463,7 @@ function updateCompass(){
 function fallback(error){
  if(error)console.error(error)
  renderer=null;sea.hidden=true;updateCompass()
+ if(tour){leaveTour();return}
  if(W&&H)center(true)
 }
 sea.addEventListener?.('webglcontextlost',e=>{e.preventDefault();fallback()})
@@ -449,7 +487,8 @@ function resize(){
 function bound(){
  if(renderer){
   cam.z=clamp(cam.z,Math.max(W/86,H/72),Math.max(W/11,H/10))
-  cam.x=clamp(cam.x,2,78);cam.y=clamp(cam.y,2,46)
+  cam.x=clamp(cam.x,2,tour?27:78);cam.y=clamp(cam.y,tour?5:2,tour?37:46)
+  if(tour)cam.z=Math.max(cam.z,Math.max(W/48,H/41))
   cam.yaw%=Math.PI*2
   const needle=$('north')
   if(needle?.style)needle.style.transform='rotate('+cam.yaw+'rad)'
@@ -468,7 +507,7 @@ function center(fit=false){
  else{cam.x=side?70:10;cam.y=15;cam.z=Math.max(W/38,H/37)}
  bound()
 }
-const world=(x,y)=>renderer?World3D.unproject(camera(),b,x,y):({x:(x-W/2)/cam.z+cam.x,y:(y-H/2)/cam.z+cam.y})
+const world=(x,y)=>renderer?World3D.unproject(camera(),tour||b,x,y):({x:(x-W/2)/cam.z+cam.x,y:(y-H/2)/cam.z+cam.y})
 function zoom(factor,x,y,angle=0){
  let p=world(x,y);cam.z*=factor;if(renderer)cam.yaw+=angle;bound();let q=world(x,y);cam.x+=p.x-q.x;cam.y+=p.y-q.y;bound()
 }
@@ -519,6 +558,14 @@ function animate(t){
  requestAnimationFrame(animate)
  const dt=Math.min(500,t-frame);frame=t
  if(document.hidden)return
+ if(tour){
+  if(t-renderTime>=(prefs.low?48:23)&&renderer&&W&&H){
+   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height)
+   try{renderer.draw(tour,0,camera(),t,prefs.low,true)}catch(e){fallback(e)}
+   renderTime=t
+  }
+  return
+ }
  if(!b){
   if(!panel)coast?.draw(t)
   else if(panel==='home'&&!prefs.low&&t-renderTime>65){
@@ -700,7 +747,7 @@ canvas.onpointermove=e=>{
  }
  if(!drag)return
  if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>7){
-  drag.moved=true;drag.lasso=performance.now()-drag.t>=280&&!replay&&!build
+  drag.moved=true;drag.lasso=!tour&&performance.now()-drag.t>=280&&!replay&&!build
  }
  if(drag.moved&&!drag.lasso){
   const d=shift(e.clientX-drag.x,e.clientY-drag.y);cam.x-=d.x;cam.y-=d.y;bound()
@@ -780,6 +827,10 @@ async function act(key){
   case 'settings':settings();break
   case 'pref':prefs[val]=!prefs[val];apply();settings();if(b){resize();refresh()}break
   case 'home':harbor();break
+  case 'tour':enterTour();break
+  case 'light':if(tour){tourNight=!tourNight;tourScene()}break
+  case 'visit':if(tour)visit(n);break
+  case 'returnPort':if(tour)leaveTour();break
   case 'testOffers':testOffers();break
   case 'try':{
    const offer=offers.find(([k])=>k===val)
@@ -850,15 +901,17 @@ document.addEventListener('click',e=>{
  sound('click');act(button.dataset.action).catch(e=>{console.error(e);toast(e.message||'Try again.')})
 })
 document.addEventListener('keydown',e=>{
- if(b&&renderer&&!panel&&['q','e'].includes(e.key.toLowerCase())){cam.yaw+=e.key.toLowerCase()==='q'?-.18:.18;bound()}
+ if(tour&&e.key==='Escape'){leaveTour();return}
+ if((b||tour)&&renderer&&!panel&&['q','e'].includes(e.key.toLowerCase())){cam.yaw+=e.key.toLowerCase()==='q'?-.18:.18;bound()}
  if(e.key==='Escape'){if(panel)hide();else if(b){if(mode==='advance'||build||rally)cancelOrder();else pause()}}
  if(b&&!panel&&!replay&&/^[123]$/.test(e.key))group(Number(e.key)-1,e.ctrlKey)
 })
-addEventListener('resize',()=>{if(b)resize()})
+addEventListener('resize',()=>{if(b||tour){resize();if(tour)visit(tourCamera)}})
 setInterval(()=>{
  if(!b){
   const key=()=>[home.active?.id,home.second?.id,home.paused?.id,...['hands','quick','nets'].map(k=>home.boost?.[k]>home.time)].join('/')
   const was=key();Harbor.advance(home);save('home',home)
+  if(tour&&(was!==key()||tour.port.lit!==(home.lit>home.time)))tourScene()
   if(panel==='home'&&was!==key())harbor()
   else if(panel==='home'){
    for(const job of [home.active,home.second])if(job){

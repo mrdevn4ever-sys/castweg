@@ -6,6 +6,9 @@ import '../web/scene.js'
 import '../web/structures.js'
 import '../web/actors.js'
 import '../web/island.js'
+import '../web/farm.js'
+import '../web/port.js'
+import '../web/home.js'
 
 const {Mesh,camera,matrix,screen,unproject,elevation,uniforms,visibility,Motion,scene,fixed}=World3D
 const near=(a,b,margin=.0001)=>assert.ok(Math.abs(a-b)<margin, a+' should be near '+b)
@@ -67,7 +70,7 @@ test('All four islands and both levels of ocean detail produce finite, complete 
   for(let i=0;i<4;i++){
     const {earth,water}=fixed(i,i%2===1)
     const count=checkMesh(earth),waves=checkMesh(water)
-    assert.ok(count>55000 && count<115000,'Landscape and wreck budget '+count)
+    assert.ok(count>55000 && count<285000,'Landscape and wreck budget '+count)
     landCounts.add(count)
     if(i===0)dense=waves
     if(i===1)assert.ok(waves<dense)
@@ -176,4 +179,45 @@ test('Private-side fog, scene composition and firing snapshots preserve authorit
   assert.equal(draw.attacking,true)
   checkMesh(shot.g)
   assert.deepEqual(snap,before)
+})
+
+test('Home projects and night lighting stay separate from battle state and memory',()=>{
+ const home=Harbor.create(0),motion=new Motion(),counts=[]
+ for(const count of [0,2,6,9,13,19]){
+  home.done=Array.from({length:count},(_,i)=>i)
+  for(const lit of [false,true]){
+   home.lit=lit?60000:0
+   const previous=structuredClone(home),b=Port3D.snapshot(home,lit)
+   assert.equal(b.p[0].age,Harbor.age(home))
+   assert.equal(b.port.lit,lit)
+   assert.equal(Sim.night(b.t),lit)
+   assert.ok(b.units.every(x=>x.s===0))
+   const frame=scene(b,0,500,false,motion)
+   const n=checkMesh(frame.g)
+   if(!lit)counts.push(n)
+   assert.equal(motion.models.size,b.buildings.length)
+   const field=World3D.fieldTexture(b,0,true)
+   assert.equal(field.length,320*192*2)
+   const i=2*(60*320+28)
+   assert.equal(field[i],255);assert.ok(field[i+1]>170)
+   assert.deepEqual(home,previous)
+  }
+ }
+ assert.equal(new Set(counts).size,6)
+ const landing=Sim.view(Sim.create(0),0)
+ scene(landing,0,2000,false,motion)
+ assert.equal(motion.models.size,1)
+ assert.ok(!landing.port)
+})
+test('Planted terraces, rotating sails and the correct number of workers do not grant supplies',()=>{
+ const b=Sim.view(Sim.create(0),0),g=new Mesh()
+ Farm3D.fields(g,0,false)
+ assert.ok(checkMesh(g)>9000)
+ const prior=structuredClone(b)
+ const frame=t=>{g.reset();Farm3D.crew(g,b,0,t,false);checkMesh(g);return g.data().slice()}
+ const first=frame(0)
+ assert.notDeepEqual(first,frame(1))
+ assert.deepEqual(b,prior)
+ b.p[0].workers[0]=0
+ assert.ok(frame(0).length<first.length)
 })

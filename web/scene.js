@@ -28,6 +28,14 @@ class Mesh{
  constructor(capacity=2048){this.buf=new Float32Array(capacity*21);this.stack=[];this.reset()}
  reset(){this.used=0;this.m=identity;this.stack.length=0;this.material=0}
  data(){return this.buf.subarray(0,this.used)}
+ append(worldVertices){
+  const end=this.used+worldVertices.length
+  if(end>this.buf.length){
+   const bigger=new Float32Array(Math.max(this.buf.length*2,end))
+   bigger.set(this.buf);this.buf=bigger
+  }
+  this.buf.set(worldVertices,this.used);this.used=end
+ }
  push(x,y,z,yaw=0,scale=1,pitch=0,roll=0){
   const a=cos(yaw),b=sin(yaw),c=cos(pitch),d=sin(pitch),e=cos(roll),f=sin(roll)
   const q=[a*e+b*d*f,b*d*e-a*f,b*c,c*f,c*e,-d,a*d*f-b*e,b*f+a*d*e,a*c]
@@ -140,7 +148,8 @@ void main(){
 }`
 const depth=`#version 300 es
 precision highp float;
-void main(){}`
+in highp vec4 dye;
+void main(){if(dye.a==6.)discard;}`
 const frag=`#version 300 es
 precision highp float;
 precision highp sampler2DShadow;
@@ -160,6 +169,7 @@ uniform vec3 fires[3];
 uniform vec3 reefs[8];
 uniform vec2 view;
 uniform float shadowPixel;
+uniform float detail;
 out vec4 color;
 float hash(vec2 p){
  vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -174,22 +184,65 @@ float shade(vec3 N){
  vec4 xyz=lightVP*vec4(pos+N*.032,1.);
  vec3 u=xyz.xyz*.5+.5;u.z-=.00027;
  if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return 1.;
- vec2 k=vec2(shadowPixel*.66,0.);
- return .25*(texture(shadows,u+k.xyy)+texture(shadows,u-k.xyy)+texture(shadows,u+k.yxy)+texture(shadows,u-k.yxy));
+ vec2 k=vec2(shadowPixel*1.08,0.);
+ float core=texture(shadows,u);
+ float edge=.25*(texture(shadows,u+k.xyy)+texture(shadows,u-k.xyy)+texture(shadows,u+k.yxy)+texture(shadows,u-k.yxy));
+ if(detail<.5||edge==core)return mix(edge,core,.28);
+ vec2 a=vec2(.95,1.38)*shadowPixel;
+ return core*.21+edge*.47+.08*(texture(shadows,u+a.xyy*vec3(1.,1.,0.))+texture(shadows,u-a.xyy*vec3(1.,1.,0.))+texture(shadows,u+vec3(a.y,-a.x,0.))+texture(shadows,u-vec3(a.y,-a.x,0.)));
 }
 void main(){
  vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
  vec2 q=pos.xz;
+ vec2 mask=texture(sight,clamp(q/vec2(80,48),0.,1.)).rg;
+ float ao=mask.g;
  float light=shade(n);
  float m=clamp(.5+.5*n.y,0.,1.);
  float diff=max(dot(n,sun),0.)*light;
- vec3 col=dye.rgb*(mix(vec3(.32,.32,.34),vec3(.70,.79,.88),m)+diff*vec3(.58,.51,.39));
+ vec3 col=dye.rgb*(mix(vec3(.34,.34,.36),vec3(.61,.68,.76),m)+diff*vec3(.76,.685,.49));
+ vec2 uv=vec2(q.x+.71*q.y,pos.y*1.17+.54*q.y-.36*q.x);
+ float slope=abs(n.y);
+ float pix=max(length(dFdx(pos)),length(dFdy(pos)));
+ float hi=detail*(1.-smoothstep(.046,.145,pix));
  float spec=pow(max(dot(reflect(-sun,n),eye),0.),16.);
- col+=spec*vec3(.13,.13,.11)*light;
+ col+=spec*vec3(.067,.061,.046)*light;
+ if(dye.a<.5){
+  vec2 wood=mix(uv,vec2(q.x,q.y*.84+pos.y*.63),slope);
+  float wear=noise(uv*6.7)*.63+noise(wood*vec2(4.1,39.))*.37;
+  float grain=noise(wood*vec2(18.,78.)+wear*2.);
+  col*=.79+wear*.41+hi*.14*(grain-.5);
+  float contact=clamp((pos.y-.67)*1.4,0.,1.);
+  col*=1.-ao*.35*(1.-contact);
+  col+=vec3(.018,.015,.009)*smoothstep(.6,.87,wear);
+ }
+ if(dye.a==4.){
+  vec2 leaf=vec2(q.x+pos.y*.37,q.y-pos.y*.81)*8.5;
+  float shape=noise(leaf*.68),tuft=noise(leaf*1.81+shape*.6);
+  float glint=noise(leaf*4.1);
+  float foliage=shape*.39+tuft*.41+glint*.2;
+  col=mix(col,dye.rgb*vec3(.83,.91,.64),.19);
+  col*=.58+foliage*.82;
+  col+=vec3(.18,.168,.065)*smoothstep(.51,.82,foliage)*light;
+  col*=vec3(.93,.94,.95)*(.89+.11*smoothstep(.68,2.2,pos.y));
+ }
+ if(dye.a==5.){
+  float veins=noise(uv*4.3+noise(uv*8.7)*.8);
+  col*=.77+.38*veins+.14*noise(uv*42.);
+  col+=vec3(.055,.054,.041)*smoothstep(.63,.8,veins);
+  col=mix(col,col*vec3(.68,.83,.6),smoothstep(.48,.79,noise(q*3.1))*slope);
+ }
  if(dye.a==3.){
-  float grit=noise(q*vec2(8.,10.))-.5;
-  float grass=noise(q*1.4);
-  col+=vec3(.024,.017,-.003)*(2.*grass-1.)+vec3(grit*.063);
+  float turf=noise(q*2.03);
+  float clump=noise(q*5.8+vec2(turf*.9));
+  float grit=noise(q*vec2(14.,18.)+clump);
+  float fibers=noise(mat2(32.,13.,-9.,45.)*q+vec2(turf*3.1,grit));
+  float chlorophyll=smoothstep(-.12,.085,dye.g-dye.r);
+  float fleck=(turf-.5)*.128+(clump-.5)*.15+(grit-.5)*.138;
+  col*=1.+fleck*(.73+.48*chlorophyll)+hi*(fibers-.5)*.152;
+  col=mix(col,col*vec3(.82,.978,.76),chlorophyll*.38);
+  col+=vec3(.056,.041,.016)*smoothstep(.57,.79,clump*.63+fibers*.37)*chlorophyll;
+  col=mix(col,vec3(dot(col,vec3(.36,.51,.13))),.18)*vec3(1.,.956,.969);
+  col*=1.-.61*ao;
   float wet=1.-smoothstep(sea+.035,sea+.53,pos.y);
   col=mix(col,col*vec3(.67,.75,.79)+.065*spec,wet);
  }
@@ -206,6 +259,7 @@ void main(){
   foam+=.43*smoothstep(1.13,1.45,g);
   col=mix(col,vec3(.8,.91,.88),clamp(foam,0.,1.));
   col*=.66+.34*light;
+  col*=1.-.4*ao;
  }
  float cloud=noise(q*.082+time*.019);
  col*=.91+.115*cloud;
@@ -215,8 +269,14 @@ void main(){
    float d=length(q-fires[j].xy);
    col+=vec3(1.,.42,.09)*(.24+night*.65)*max(0.,1.-d*.39)*fires[j].z;
  }
+ if(dye.a==6.){
+  float pattern=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
+  if(pattern>.28)discard;
+  col=dye.rgb*mix(vec3(.9,.89,.84),vec3(.28,.39,.49),night);
+ }
  if(dye.a==1.) col=dye.rgb*(1.1+.08*sin(time*5.+pos.x));
- float fog=texture(sight,clamp(q/vec2(80,48),0.,1.)).r;
+ float fog=mask.r;
+ col+=vec3(.21,.086,.017)*night*ao*smoothstep(.4,1.,pos.y);
  float lim=min(min(q.x,80.-q.x),min(q.y,48.-q.y));
  fog=mix(.48,fog,smoothstep(-1.,1.,lim));
  vec3 mist=vec3(.036,.095,.126)+.08*col+.045*cloud;
@@ -229,8 +289,10 @@ void main(){
  color=vec4(col,1.);
 }`
 function fixed(map,low=false){
- const earth=new Mesh(63000)
- earth.material=3;Island3D.terrain(earth,map)
+ const earth=new Mesh(low?136000:275000)
+ earth.material=3;Island3D.terrain(earth,map,low)
+ earth.material=0
+ Farm3D.fields(earth,map,low)
  earth.material=0
  for(const x of [21,59]){
   earth.push(x,-.09,31,x===21?-.48:Math.PI+.38,.95)
@@ -262,12 +324,40 @@ function visibility(b,side,full=false){
  }
  return a
 }
+// Red stores line of sight. Green stores a local occlusion field for soft ground contact.
+// It is derived exclusively from the same visible entities used to draw this side.
+function fieldTexture(b,side,full=false){
+ const sight=visibility(b,side,full),a=new Uint8Array(sight.length*2)
+ for(let i=0;i<sight.length;i++)a[i*2]=sight[i]
+ function stamp(x,z,rx,rz,intensity){
+  x*=4;z*=4;rx*=4;rz*=4
+  const l=Math.max(0,Math.floor(x-rx)),u=Math.min(fogW,Math.ceil(x+rx))
+  for(let j=Math.max(0,Math.floor(z-rz));j<Math.min(fogH,z+rz);j++){
+   const y=((j+.5-z)/rz)**2
+   for(let i=l;i<u;i++){
+    const f=1-y-((i+.5-x)/rx)**2
+    if(f<=0)continue
+    const k=2*(fogW*j+i)+1
+    a[k]=Math.max(a[k],Math.min(255,intensity*f*f))
+   }
+  }
+ }
+ for(const u of b.buildings)stamp(u.x,u.y,3.72,3.3,u.left?181:320)
+ for(const u of b.units){
+  const ship=Sim.units[u.k]?.class==='Ship'
+  stamp(u.x,u.y,ship?2.5:.94,ship?1.77:.7,228)
+ }
+ for(const u of Sim.rocks(b.map))stamp(u.x,u.y,u.r+1.8,u.r+1.65,255)
+ for(const u of b.fires)stamp(u.x,u.y,2.16,1.74,191)
+ for(const x of [21,59])stamp(x,31,4.9,2.2,241)
+ return a
+}
 const blend=(a,z,f)=>a+(z-a)*f
 class Motion {
- constructor(){this.states=new Map();this.t=-1;this.seat=-1;this.trails=[]}
+ constructor(){this.models=new Map();this.states=new Map();this.t=-1;this.seat=-1;this.trails=[]}
  resolve(b,side,time,low){
   if(this.t>b.t||side!==this.seat||this.map!==b.map||Math.abs(b.t-this.t)>12){
-   this.states.clear();this.trails.length=0
+   this.states.clear();this.models.clear();this.trails.length=0
   }
   this.seat=side;this.map=b.map;this.t=b.t
   const live=new Set(b.units.map(v=>v.id))
@@ -298,14 +388,28 @@ function scene(b,side,now,low,motion,g=new Mesh(18000)){
  const t=low?0:now*.001,h=tide(b),seat=u=>u.s===2?2:u.s<0?-1:u.s===side?0:1
  const draws=motion.resolve(b,side,now,low)
  const fixedY=(u)=>elevation(b,u.x,u.y)
+ // Keep finished structures in world space. Rebuild flags in separate time slices
+ // to avoid remeshing the entire port on a single frame. Moving actors stay live.
+ const visibleBuildings=new Set(b.buildings.map(e=>e.id))
+ for(const id of motion.models.keys())if(!visibleBuildings.has(id))motion.models.delete(id)
  for(const e of b.buildings){
   let y=fixedY(e)
-  g.push(e.x,y,e.y,0,1)
-  Structures3D.building(g,{...e,s:seat(e)},b.p[e.s].age||0,t,low)
-  g.pop()
+  const age=b.p[e.s].age||0
+  const phase=low||e.k==='Lodge'?0:Math.floor((now+e.id*23)/86)
+  const key=[b.map,e.k,e.x,y,e.y,seat(e),age,e.left,e.total,phase,low].join('|')
+  let cached=motion.models.get(e.id)
+  if(!cached||cached.key!==key){
+   const form=cached?.form||new Mesh(low?1800:4800)
+   form.reset()
+   form.push(e.x,y,e.y,0,1)
+   Structures3D.building(form,{...e,s:seat(e)},age,t,low)
+   form.pop()
+   cached={key,form};motion.models.set(e.id,cached)
+  }
+  g.append(cached.form.data())
   if(e.k==='Hall'&&e.s===side){
    let used=0
-   for(let k=0;k<4;k++)for(let j=0;j<Math.min(2,b.p[side].workers[k]);j++){
+   for(let k=b.port?1:0;k<4;k++)for(let j=0;j<Math.min(2,b.p[side].workers[k]);j++){
     const travel=.5+.5*sin(t*1.45+Math.PI*j+k)
     const a=[-.7,2.39,-2.24,.73][k],d=[2.65,.74,-1.21,-2.62][k]
     let x=e.x+a*(.9+.58*travel),z=e.y+d*(.9+.58*travel)
@@ -332,13 +436,15 @@ function scene(b,side,now,low,motion,g=new Mesh(18000)){
    }
   }
  }
+ if(b.port)Port3D.props(g,b,t,low)
+ Farm3D.crew(g,b,side,t,low)
  if(g.stack.length)throw Error('Unclosed model transform')
  return {g,draws}
 }
 function uniforms(b,now,low){
  const reefs=Sim.rocks(b.map).filter(x=>x.reef).flatMap(x=>[x.x,x.y,x.r])
  while(reefs.length<24)reefs.push(0)
- return {time:low?0:now*.001,sea:tide(b),storm:+Sim.storm(b.t),night:+Sim.night(b.t),fires:b.fires.flatMap(f=>[f.x,f.y,f.s<0?.48:1]),reefs}
+ return {detail:low?0:1,time:low?0:now*.001,sea:tide(b),storm:+Sim.storm(b.t),night:+Sim.night(b.t),fires:b.fires.flatMap(f=>[f.x,f.y,f.s<0?.48:1]),reefs}
 }
 
 function create(canvas) {
@@ -355,7 +461,7 @@ function create(canvas) {
   gl.linkProgram(program)
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
   const un={}
-  for(const name of ['vp','time','sea','lightVP','shadows','sight','eye','sun','center','night','storm','view','shadowPixel','reefs','fires'])un[name]=gl.getUniformLocation(program,name)
+  for(const name of ['vp','time','sea','lightVP','shadows','sight','eye','sun','center','night','storm','view','shadowPixel','detail','reefs','fires'])un[name]=gl.getUniformLocation(program,name)
   return {program,un}
  }
  const main=program(frag),sunPass=program(depth)
@@ -366,7 +472,7 @@ function create(canvas) {
   return t
  }
  const fog=texture()
- gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,fogW,fogH,0,gl.RED,gl.UNSIGNED_BYTE,null)
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,fogW,fogH,0,gl.RG,gl.UNSIGNED_BYTE,null)
  const F=gl.createFramebuffer(),shadow=texture()
  const dim=Math.min(2048,gl.getParameter(gl.MAX_TEXTURE_SIZE))
  gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,dim,dim,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null)
@@ -407,7 +513,7 @@ function create(canvas) {
   const nk=side+':'+b.t+':'+full
   if(nk!==lastSight){
    gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,fog)
-   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,fogW,fogH,gl.RED,gl.UNSIGNED_BYTE,visibility(b,side,full))
+   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,fogW,fogH,gl.RG,gl.UNSIGNED_BYTE,fieldTexture(b,side,full))
    lastSight=nk
   }
   const u=uniforms(b,now,low)
@@ -427,7 +533,7 @@ function create(canvas) {
   const w=canvas.width,h=canvas.height,z=main.un
   gl.useProgram(main.program)
   gl.uniformMatrix4fv(z.vp,false,matrix(C));gl.uniformMatrix4fv(z.lightVP,false,L)
-  gl.uniform1f(z.time,u.time);gl.uniform1f(z.night,u.night);gl.uniform1f(z.sea,u.sea);gl.uniform1f(z.storm,u.storm)
+  gl.uniform1f(z.detail,u.detail);gl.uniform1f(z.time,u.time);gl.uniform1f(z.night,u.night);gl.uniform1f(z.sea,u.sea);gl.uniform1f(z.storm,u.storm)
   gl.uniform3fv(z.reefs,u.reefs);gl.uniform3fv(z.fires,u.fires)
   gl.uniform3fv(z.sun,sun);gl.uniform3fv(z.center,C.p);gl.uniform3fv(z.eye,C.eye)
   gl.uniform1f(z.shadowPixel,1/dim);gl.uniform2f(z.view,w,h)
@@ -438,5 +544,5 @@ function create(canvas) {
  }
  return {draw}
 }
-globalThis.World3D=Object.freeze({Mesh,camera,matrix,scene,fixed,uniforms,light,sun,vert,frag,depth,visibility,Motion,create,screen,inverse,unproject,elevation})
+globalThis.World3D=Object.freeze({Mesh,camera,matrix,scene,fixed,uniforms,light,sun,vert,frag,depth,visibility,fieldTexture,Motion,create,screen,inverse,unproject,elevation})
 })()

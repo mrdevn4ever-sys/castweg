@@ -9,9 +9,9 @@ This addendum supersedes the fixed battle camera and Home rotation in GDD v1.1 �
 | Battle | WebGL 2 draws a three-dimensional island, structures, troops, animals, siege equipment and ships. Rotate, tilt, zoom and pan an orthographic camera. |
 | Tactical overlay | A transparent Canvas 2D layer projects symbols from the same world coordinates. HTML controls stay upright as the island turns. |
 | Compatibility view | Canvas 2D draws the battle from a fixed, north-up angle when the 3D renderer is unavailable. Pan, zoom and commands use the same match state. |
-| Harbor | A side-on, animated 1,000 × 300 illustration records permanent restoration. Its viewpoint stays fixed so the town’s growth remains easy to compare. |
+| Harbor | A side-on illustration gives a quick project overview. **Explore in 3D** opens the same settlement in real time. Switch between Village, Hall, Fields and Shore, rotate and zoom freely or change the sunlight. |
 
-The [landing](Landing-3D.png), [fighting](Battle-3D.png) and [waterfront](Harbor-3D.png) images show the 3D battlefield. Compare those with the permanent Harbor during the [Lantern Feast](Lantern-Feast.png).
+The [landing](Landing-3D.png), [fighting](Battle-3D.png) and [waterfront](Harbor-3D.png) images show the 3D battlefield. The permanent Harbor grows from a [survivors’ camp](Camp-3D.png) into a [working village](Village-3D.png). Switch to [night](Night-3D.png) for a view of the timed Lantern Feast. Each 3D scene uses the same geometry, shader and quality controls as combat. The dusk switch changes presentation only.
 
 ## Art direction
 
@@ -33,7 +33,7 @@ The sun strikes from the west and south. Flat face normals, cooler sky fill and 
 
 The playable area measures 80 × 48 tiles. World X runs east, Y is height and Z runs south. At low tide the waterline lies at Z 30. Raising the water by 0.48 tiles covers the sloping shelf up to Z 26. Wave crests and foam follow the coast and reefs. **Movement and capture follow the simulation’s tide switch**, even when a rendered wave crosses the boundary.
 
-The client shades a 320 × 192 sight mask around friendly observers. Its soft edge approximates vision. The simulation independently tests sight and rock occlusion, then filters the opponent data available to the renderer. Rotating the camera or lowering effects cannot expose hidden troops.
+The client shades a 320 × 192 two-channel mask with friendly visibility in red and soft ground shadows from visible objects in green. Its soft edge approximates vision. The simulation independently tests sight and rock occlusion, then filters the opponent data available to the renderer. Rotating the camera or lowering effects cannot expose hidden troops.
 
 ## Camera and orders
 
@@ -54,7 +54,9 @@ The simulation advances ten times per second. Normal rendering interpolates shor
 
 Ships pitch and roll over the water. The Skiff’s oars lift on recovery, fabric flexes between spars and the Bombard shows recoil. Projectile arcs and impact light explain attacks. They carry no collision or damage authority. Up to two visible workers per resource illustrate the Hall’s current assignments. The worker ledger determines output.
 
-Harbor caches the landscape and completed projects. It redraws gulls, glints, smoke, flame, working crews, pennants and moored vessels above that backdrop. All 19 permanent projects change the illustration. The Lantern Feast adds lights for seven days. Reduced effects hold decorative motion still.
+The 3D [fields](Fields-3D.png) feature raked soil, cabbage, barley and nine rows of grain. A cloth-sailed mill turns above the threshing ground. Up to five farmers, or two on reduced effects, represent the food workforce. Each side has a matching plot. These are scenery, so navigating through the plot cannot block access, spend resources or multiply production. Buildings on designated pads remain the player’s production sites.
+
+The 2D Harbor overview caches the landscape and completed projects. It redraws gulls, glints, smoke, flame, working crews, pennants and moored vessels above that backdrop. All 19 permanent projects change the illustration. The Lantern Feast adds lights for seven days. Reduced effects hold decorative motion still.
 
 The local audio system synthesizes surf, wind, rain, bell strikes, bowed fifths and plucked responses. A 72 BPM score adds percussion in battle and thins out at night. Warning sounds briefly lower the score and ambience. **Music and coast ambience** and **Audio cues** have separate switches. Audio starts after a user gesture.
 
@@ -78,24 +80,24 @@ Counts below are triangles emitted by the current JavaScript mesh builders. They
 | Bombard | 628–644 | 612–628 |
 | Boar | 194 | 192 |
 
-| Structure or landmark | Triangles in either mode |
-| --- | ---: |
-| Hall · Driftwood / Stone / Iron / Sail | 1,276 / 1,312 / 1,294 / 1,370 |
-| Lodge / Yard / Range | 830 / 1,323 / 1,164 |
-| Watch / Forge / Dock | 803 / 1,122 / 1,374 |
-| Signal fire · dry / flooded | 416–417 / 596–597 |
-| Wreck, each | 1,582 |
+| Structure or landmark | Standard | Reduced effects |
+| --- | ---: | ---: |
+| Hall · Driftwood / Stone / Iron / Sail | 4,700 / 5,108 / 5,558 / 5,634 | 1,276 / 1,312 / 1,294 / 1,370 |
+| Lodge / Yard / Range | 3,772 / 3,537 / 3,084 | 922 / 1,407 / 1,164 |
+| Watch / Forge / Dock | 2,757 / 3,694 / 4,670 | 803 / 1,122 / 1,634 |
+| Signal fire · dry / flooded | 416–417 / 596–597 | 416–417 / 596–597 |
+| Wreck, each | 1,758 | 1,758 |
 
-| Fixed landscape, including two wrecks | Land triangles |
-| --- | ---: |
-| Sounding Bay | 80,262 |
-| Split Teeth | 82,086 |
-| Salt Steps | 83,863 |
-| Bell Inlet | 79,317 |
+| Island with trees, plants, farms and two wrecks | Standard | Reduced effects |
+| --- | ---: | ---: |
+| Sounding Bay | 250,208 | 111,442 |
+| Split Teeth | 244,100 | 113,399 |
+| Salt Steps | 248,351 | 112,069 |
+| Bell Inlet | 243,882 | 112,178 |
 
-Water adds 20,336 triangles on standard settings or 5,084 on reduced settings. The opening player view on Sounding Bay adds 4,541 dynamic triangles or 3,913 reduced. That gives **105,139 or 89,259 triangles** in the main pass before armies grow. A shadow refresh submits land and dynamic geometry again.
+Water adds 20,336 triangles on standard settings or 5,084 on reduced settings. The opening view of Sounding Bay adds 10,383 dynamic triangles or 5,221 reduced. The first main pass therefore submits **280,927 or 121,747 triangles**. In the standard 3D Harbor, the full village adds 57,280 dynamic triangles before the festival. A shadow refresh submits land and dynamic geometry again.
 
-The renderer uploads fixed land and sea buffers when the map or quality changes. It rebuilds the visible actors and structures in a third buffer each frame. Each vertex uses 28 bytes. The shadow depth texture is capped at 2,048 × 2,048. Shadow updates are spaced at least 65 ms apart, or 185 ms with reduced effects. Reduced effects also simplify actors and water and suppress extra rain, smoke and attack glows. The 3D camera remains available on this setting.
+The renderer uploads fixed land and sea buffers when the map or quality changes. It combines individually cached buildings with visible dynamic geometry. Finished structures with animated fixtures refresh in staggered 86 ms windows. New construction stages and ages invalidate the cache immediately. Each vertex uses 28 bytes. The shadow depth texture is capped at 2,048 × 2,048. Shadow updates are spaced at least 65 ms apart, or 185 ms with reduced effects. Reduced effects also simplify actors and water and suppress extra rain, smoke and attack glows. The 3D camera remains available on this setting.
 
 The battle overlay caps its pixel ratio at 2× on standard and 1.2× on reduced effects. The 3D surface also limits its area to approximately 2.4 million or 850,000 pixels, respectively. Projection, pointer input and HUD positions use CSS pixels at both settings. A lost WebGL context switches play to Canvas 2D. Restoring the context retries 3D and recenters the camera.
 

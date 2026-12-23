@@ -75,6 +75,7 @@ jobs:
           npm run stage
           npx --no-install cap add android
           npx --no-install cap sync android
+          node brand.mjs android
           grep -Fx 'window.SOLO=true' android/app/src/main/assets/public/start.js
       - name: Compile and verify the debug package
         working-directory: native/android
@@ -116,6 +117,7 @@ jobs:
           npm run stage
           npx --no-install cap add ios --packagemanager SPM
           npx --no-install cap sync ios
+          node brand.mjs ios
           grep -Fx 'window.SOLO=true' ios/App/App/public/start.js
       - name: Build an unsigned app for the iOS Simulator
         working-directory: native

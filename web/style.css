@@ -158,3 +158,18 @@ body.left #compass{left:auto;right:var(--x)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 body.low *{transition:none!important;animation:none!important}
 
+
+.harborScene{position:relative}
+.harborScene .major{position:absolute;bottom:9px;right:10px;min-height:44px;box-shadow:inset 0 0 0 2px #81572e36,0 3px 15px #081519aa}
+#battle.tour .battle-head,#battle.tour #dock,#battle.tour #tip,#battle.tour #quick{display:none}
+#tourHead,#tourViews{display:flex;position:absolute;gap:7px;pointer-events:none;align-items:center}
+#tourHead{left:var(--x);top:var(--y);right:var(--x);justify-content:space-between}
+#tourHead strong{font:15px Grid;text-shadow:0 2px 3px #0006;color:#fff1cf;background:#071d22ce;border:1px solid #eec6845c;padding:9px 14px;border-radius:3px}
+#tourViews{bottom:var(--bot);left:0;right:0;justify-content:center}
+#battle #tourViews button{min-width:clamp(68px,16vw,120px);padding:5px 8px}
+#battle.tour #compass{top:calc(var(--y) + 57px)}
+@media(max-width:430px){
+ #tourHead strong{font:11px Grid;padding:8px}
+ #battle #tourHead button{font-size:12px;padding:5px 7px}
+ #tourHead{gap:2px}
+}

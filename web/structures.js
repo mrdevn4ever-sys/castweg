@@ -5,14 +5,52 @@
 (()=>{
 'use strict'
 const {sin,cos,PI}=Math,both=[-1,1]
-const pitch='#392f2c',oak='#765640',worn='#aa815e',dark='#352c2a',iron='#374248',
-      steel='#7d8a89',stone='#676660',brass='#c59a58',bone='#dfccaa',gold='!#ffb649',firelight='!#ffdc85'
+const pitch='#3e3029',oak='#765339',worn='#a58059',dark='#2c2826',iron='#374248',
+      steel='#7d8a89',stone='#676660',brass='#bc965e',bone='#d8c6a3',gold='!#f2ab52',firelight='!#ffc672'
 const teal={cloth:'#1f766f',bright:'#66aca2',deep:'#173e42',slate:'#2b5359',glaze:'#336968'}
 const rust={cloth:'#a54833',bright:'#d37a55',deep:'#592f2b',slate:'#693e32',glaze:'#824635'}
 const grey={cloth:'#ab8152',bright:'#cdbc96',deep:'#695140',slate:'#705643',glaze:'#9e8057'}
 const tar=['#30414a','#344954','#405460','#283842','#484f52','#526064'],hay=['#a27b42','#977b49','#af8a55','#98713e','#826336','#b69055']
 const flax=['#cdbd9e','#bbab8d','#cbb698','#d3c2a3','#b0a388','#b9a787'],timber=['#825e40','#825b44','#6c5343','#9d7651','#80624a','#8d6b54']
 const team=s=>s===0?teal:s===1?rust:grey
+const chalk=['#7c7c72','#7c7468','#645f58','#958872','#747369','#89867e','#686966']
+const shales=['#526065','#4e595a','#475257','#3e5057','#555d5f','#39484c','#465661','#546766']
+const shakes=['#624734','#775542','#73523f','#926446','#795548','#805d41','#856950','#816049']
+const grass=['#856238','#b18853','#907445','#a98551','#997140','#947443','#a68355','#795e3e']
+const salt=['#cfbd9a','#b8a78c','#c5ae87','#ddc8a3','#b5a188','#c3aa81','#c8ba9d','#cab796']
+function noise(n){const q=sin(n*41.1523+4.313)*4519.121;return q-Math.floor(q)}
+// Staggered cut blocks around both corners. Leave narrow dark joints between stones.
+function masonry(g,x,y,z,w,h,d,rows=1){
+  g.push(x,y,z)
+  for(let k=0;k<4;k++){
+    g.push(0,0,0,k*PI/2)
+    const span=k%2?d:w,out=(k%2?w:d)*.5
+    for(let j=0;j<rows;j++){
+      const n=Math.max(2,Math.round(span/(h/rows*1.9))),r=h/rows
+      let l=-span*.5
+      for(let i=1;i<=n;i++){
+        const q=noise(i+j*19+k*73),end=i===n?span*.5:span*((i+(j%2?.28:-.13)+q*.25)/n-.5)
+        const a=l+.008,b=end-.008,t=(j+1)*r-.009,v=j*r+.008,f=out+.008+q*.02
+        g.quad([a,v,f],[b,v,f],[b,t,f],[a,t,f],chalk[Math.floor(q*7)])
+        g.quad([a,t,f],[b,t,f],[b,t+.009,out-.004],[a,t+.009,out-.004],chalk[3])
+        g.tri([a,v,f+.002],[b,v,f+.002],[a,v+.018,f+.002],'#534938')
+        l=end
+      }
+    }
+    g.pop()
+  }
+  g.pop()
+}
+function boards(g,w,d,y,n){
+  for(let i=0;i<n;i++){
+    const z=(i+.5)*d/n-d*.5,v=noise(i)
+    g.box(.015*sin(i*4),y-.024,z,w-.021*v,.048,d/n-.012,shakes[Math.floor(v*8)])
+    for(const s of both){
+      const x=w*.475*s
+      g.tri([x,y+.004,z],[x,y+.004,z+.021],[x*(.81-v*.41),y+.004,z+.038],i%3?pitch:worn)
+    }
+  }
+}
 function flag(g,x,y,z,p,t,size=1,split=false){
   // A sewn canvas pennant attached to a stave. Both free edges move in the wind.
   g.push(x,y,z,0,size)
@@ -47,14 +85,22 @@ function lamp(g,x,y,z,k=1){
 }
 function keg(g,x,y,z,size=1){
   g.push(x,y,z,0,size)
-  g.tube(0,.23,0,.197,.208,.46,oak,6)
-  for(const a of [.089,.36])g.tube(0,a,0,.221,.221,.054,iron,6)
-  g.tube(0,.46,0,.181,.181,.023,worn,6);g.pop()
+  for(let i=0;i<11;i++){
+    const pt=(j,h,r)=>[r*sin(j*2*PI/11),h,r*cos(j*2*PI/11)]
+    g.quad(pt(i,0,.171),pt(i,.219,.218),pt(i+1,.219,.218),pt(i+1,0,.171),timber[i%6])
+    g.quad(pt(i,.219,.218),pt(i,.453,.175),pt(i+1,.453,.175),pt(i+1,.219,.218),timber[i%6])
+  }
+  for(const a of [.082,.375])g.tube(0,a,0,.2,.2,.036,iron,10)
+  g.tube(0,.461,0,.183,.183,.026,worn,10)
+  for(const s of both)g.box(s*.059,.475,0,.009,.003,.326,pitch)
+  g.pop()
 }
 function chest(g,x,y,z,size=.43,turn=0){
   g.push(x,y+size*.45,z,turn,size)
   g.box(0,0,0,1,.87,.93,oak)
   for(const k of both)g.box(.32*k,0,0,.085,.94,1,iron)
+  for(const k of both)g.box(0,.365*k,.461,.99,.091,.106,worn)
+  for(let i=0;i<5;i++)g.box(0,.442,-.36+i*.181,.99,.026,.17,timber[(i+4)%6])
   g.beam([-.45,-.34,.477],[.46,.32,.477],.055,worn,4)
   g.pop()
 }
@@ -69,6 +115,30 @@ function wall(g,w,d,h,p,door=true){
   g.box(0,h*.5,0,w,h,d,'#614635')
   g.box(0,.063,0,w+.16,.15,d+.14,stone)
   g.box(0,h-.033,0,w+.093,.113,d+.089,pitch)
+  if(p.detail){
+    masonry(g,0,-.012,0,w+.16,.15,d+.14)
+    for(let i=0;i<4;i++){
+      g.push(0,0,0,i*PI/2)
+      const wid=i%2?d:w,z=(i%2?w:d)*.5,n=Math.max(4,Math.round(h/.145))
+      for(let j=0;j<n;j++){
+        const v=noise(i*18+j+21),lo=.126+j*(h-.145)/n,hi=lo+(h-.145)/n-.014
+        const a=wid*.5+.008*v
+        g.quad([-a,lo,z+.026],[a,lo,z+.026],[a,hi,z+.01],[-a,hi,z+.01],timber[Math.floor(v*6)])
+        g.quad([-a,lo,z+.026],[a,lo,z+.026],[a,lo-.009,z],[-a,lo-.009,z],pitch)
+        for(const s of both){
+          const x=s*(.25+.71*v)*a
+          g.tri([x,lo+.026,z+.029],[x,lo+.04,z+.029],[x-s*.37,lo+.054,z+.025],j%2?pitch:worn)
+        }
+      }
+      for(const s of both){
+        const left=s*wid*.435
+        g.beam([left,h*.434,z+.052],[left*.45,h-.037,z+.052],.043,pitch,4)
+        if(wid>1.61)g.box(left*.59,h*.535,z+.052,.069,h*.837,.065,oak)
+      }
+      g.box(0,h-.065,z+.04,wid,.095,.094,pitch)
+      g.pop()
+    }
+  }
   for(const s of both){
     for(const a of both){
       g.box(s*w*.492,h*.54,a*d*.49,.12,h*.98,.12,'#4c3329')
@@ -79,7 +149,12 @@ function wall(g,w,d,h,p,door=true){
     const winX=x+s*.035
     for(const k of both)g.quad([winX,y-.149,.026*k],[winX,y-.149,.191*k],[winX,y+.149,.191*k],[winX,y+.149,.026*k],gold)
     g.box(x+s*.038,y-.188,0,.17,.064,.49,worn)
-    for(let j=0;j<3;j++){
+    if(p.detail){
+      g.box(winX+s*.012,y,0,.032,.035,.43,pitch)
+      g.box(winX+s*.019,y+.203,0,.145,.075,.579,oak)
+      for(const a of both)g.box(winX+s*.026,y,.221*a,.06,.374,.059,pitch)
+    }
+    if(!p.detail)for(let j=0;j<3;j++){
       const f=.27+.197*j
       g.quad([-w*.45,h*f,s*(d*.5+.006)],[w*.45,h*f,s*(d*.5+.006)],
         [w*.45,h*(f+.171),s*(d*.5+.006)],[-w*.45,h*(f+.171),s*(d*.5+.006)],timber[(j*2+(s===1?1:0))%6])
@@ -95,7 +170,76 @@ function wall(g,w,d,h,p,door=true){
     g.box(0,h*.815,z+.08,.746,.112,.168,pitch)
     g.box(.151,h*.457,z+.108,.066,.08,.068,brass)
     g.box(0,.081,z+.136,.747,.129,.344,stone)
+    if(p.detail){
+      for(let j=0;j<5;j++)g.box((j-2)*.092,h*.419,z+.101,.088,h*.71,.017,shakes[j])
+      for(const a of both){
+        g.box(0,h*(.45+a*.236),z+.124,.478,.043,.035,iron)
+        g.box(a*.302,h*.414,z+.074,.081,h*.79,.103,pitch)
+      }
+      g.box(.151,h*.457,z+.145,.051,.069,.038,brass)
+    }
     if(w>1.54)lamp(g,-w*.35,h*.58,z+.12,.82)
+  }
+}
+// Each shingle is pitched over the previous row. A dark cut face and a thin
+// abraded edge read at a distance, while splits and lichen come into view up close.
+function covering(g,p,at,half,rise,side,cover,s){
+  const sail=cover==='sail',hay=cover==='straw',stone=cover==='slate'
+  const colors=sail?salt:hay?grass:stone?shales:shakes
+  const rows=sail?6:Math.max(4,Math.round(Math.hypot(side,rise)/(hay?.305:.218)))
+  const cols=Math.max(5,Math.ceil(2*half/(sail?.335:hay?.173:.239)))
+  // Tarred backing and fascia sit in shadow underneath the overlapping courses.
+  if(!sail)for(let i=0;i<4;i++){
+    const x=half*(i*.5-1),v=x+half*.5
+    g.quad(at(-.019,x,-.044),at(-.019,v,-.044),at(1,v,-.044),at(1,x,-.044),pitch)
+  }
+  for(let i=0;i<rows;i++){
+    const shift=i%2&&!sail,span=2*half/cols,lo=i/rows,hi=(i+1)/rows
+    const edge=j=>Math.min(half,Math.max(-half,-half+span*(j-(shift?.51:0)+(sail||!j||j>=cols+shift?0:.23*noise(j+41*i)-.12))))
+    for(let j=0;j<cols+shift;j++){
+      const v=noise(j+131*i+s*3),seed=noise(j*17+s*5),r=sail?seed:v
+      const a=edge(j),b=edge(j+1),num=Math.floor(r*8)
+      const shade=sail?(j===1||j===cols-2?p.glaze:colors[num]):colors[num]
+      if(sail){
+        // The panel bows between worn rope seams and curls up at the eaves.
+        const m=(a+b)*.5
+        const pt=(u,x)=>at(u,x,(x===m?.033:0)*sin(PI*u)+.01*r)
+        for(const [l,d] of [[a,m],[m,b]])g.quad(pt(lo,l),pt(lo,d),pt(hi,d),pt(hi,l),shade)
+        g.quad(at(lo,a,.015),at(hi,a,.015),at(hi,a+.017,.015),at(lo,a+.017,.015),'#87775d')
+        if(i===0){
+          const lip=-.084-.075*r
+          g.quad(pt(0,a),pt(0,m),at(lip,m,-.04),at(-.047,a,-.008),shade)
+          g.tri(pt(0,m),pt(0,b),at(lip,m,-.04),shade)
+          if(j%2===0)g.tri(at(lip,m,-.04),pt(0,b),at(-.063,b,-.019),shade)
+        }
+        if(v>.93)g.quad(at(lo+.017,a+.02,.046),at(lo+.024,m,.055),at(hi,m+.02,.055),at(hi-.019,a+.04,.044),salt[1])
+        continue
+      }
+      const wear=hay?.044:.021,left=lo-.019-v*wear,right=lo-.019-noise(143*j+9*i)*wear
+      const height=(hay?.059:.037)+v*.018
+      const lip=(f,h=0,d=0)=>at(left+(right-left)*f+d,a+(b-a)*f,height+h)
+      const a1=lip(.018),b1=lip(.982),c1=at(hi,b-.003),d1=at(hi,a+.003)
+      g.quad(a1,b1,c1,d1,shade)
+      g.quad(a1,b1,lip(.982,-.064),lip(.018,-.064),stone?'#2e3437':'#46301d')
+      g.tri(a1,lip(.018,-.064),d1,stone?'#1c2e36':pitch)
+      if(hay){
+        for(let m=0;m<3;m++){
+          const f=(m+.12)/3,e=lip(f+.126,-.047,-.02-.072*noise(7*m+i*17+j*3))
+          g.tri(lip(f,.004),lip(f+.295,.004),e,grass[(num+m+2)%8])
+          g.tri(lip(f+.05,.012),lip(f+.195,.012),at(hi,a+(f+.14)*(b-a),.022),m===1?'#c79f5e':'#785736')
+        }
+      }else{
+        g.tri(a1,b1,lip(.3,.002,.01),stone?'#758284':'#ab8259')
+        if(v<.37)g.tri(lip(.37,.002),lip(.47,.002),at(lo+.71/rows,a*.51+b*.49,.035),pitch)
+        if(v>.83)g.tri(lip(.071,.004),lip(.543,.004),lip(.157,.009,.037),stone?'#697762':'#795f43')
+        if(v>.31&&v<.55)g.tri(lip(.955,.005),lip(.537,.005),lip(.701,.012,.031),stone?'#354141':pitch)
+      }
+    }
+  }
+  if(hay)for(const u of [.15,.67])g.beam(at(u,-half,.086),at(u,half,.086),.023,'#80613c',4)
+  for(const s of both){
+    g.beam(at(.05,s*half*.92,-.054),at(-.095,s*half*.92,-.048),.062,worn,4)
+    if(sail)rope(g,at(.974,s*half,.054),at(-.136,s*half,-.048),.132,5)
   }
 }
 // Roofs are salvaged sailcloth, rye thatch or courses of split wood and slate.
@@ -114,7 +258,18 @@ function roof(g,w,d,h,rise,p,courses=4,cover='wood'){
       const warp=canvas?.128*v*sin(PI*u):0
       return [x,h+(u+warp)*rise+lift+sag,s*side*(1-u-warp)]
     }
-    for(let i=0;i<courses;i++){
+    if(p.detail){
+      covering(g,p,at,half,rise,side,cover,s)
+      // Raking boards and pegs on the exposed gable.
+      for(const k of both){
+        g.beam([cap+s*.019,h,k*d*.48],[cap+s*.019,top,0],.056,pitch,4)
+        g.beam([cap+s*.016,h,k*d*.356],[cap+s*.016,h+.53*rise,0],.038,worn,4)
+        g.box(cap+s*.051,h+rise*.193,k*d*.21,.048,rise*.36,.035,pitch)
+      }
+      g.box(cap+s*.018,h,0,.117,.113,d+.24,pitch)
+      g.box(cap+s*.059,h+.49*rise,0,.023,.212,.18,dark)
+      for(const k of [-1,0,1])g.box(cap+s*.075,h+.49*rise+k*.056,0,.037,.02,.18,worn)
+    }else for(let i=0;i<courses;i++){
       const u=i/courses,v=(i+1)/courses
       const boundary=j=>j===0?-half:j===n?half:half*(2*j/n-1+(canvas?0:sin(81*j+2*i+s)*.053))
       for(let j=0;j<n;j++){
@@ -143,7 +298,7 @@ function roof(g,w,d,h,rise,p,courses=4,cover='wood'){
     g.box(0,h-(canvas?.109:.057),side*s,2*half+.041,.103,.105,pitch)
     for(const a of both){
       g.beam(at(-.057,half*a),at(1.093,half*a),.068,a===1?'#876347':oak,4)
-      if(!straw&&!canvas)g.beam(at(.014,a*half*.61,.029),at(.992,a*half*.61,.029),.032,p.deep,4)
+      if(!straw&&!canvas)g.beam(at(.014,a*half*.61,.047),at(.992,a*half*.61,.047),.028,slate?iron:pitch,4)
     }
     if(canvas){
       g.beam(at(-.079,0,.024),at(1.007,0,.032),.043,oak,4)
@@ -153,6 +308,14 @@ function roof(g,w,d,h,rise,p,courses=4,cover='wood'){
   }
   g.box(0,top+.042,0,2*half+.227,.119,.14,pitch)
   g.box(0,top+.108,0,2*half+.171,.035,.09,worn)
+  if(p.detail){
+    const n=Math.ceil(half*5.9)
+    for(let i=0;i<n;i++){
+      const x=half*(2*(i+.5)/n-1)
+      g.box(x,top+.107+.012*sin(i*3.5),.002,2*half/n-.011,.063,.209,canvas||straw?timber[i%6]:shales[(i+4)%8])
+    }
+    for(const s of both)g.beam([s*(half-.2),top+.041,0],[s*(half+.137),top+.24,.012],.052,oak,5)
+  }
   for(const s of both)g.box(s*(half+.03),top+.067,0,.103,.166,.17,straw?worn:brass)
 }
 function cabin(g,x,y,z,w,d,h,r,p,yaw=0,cover='wood'){
@@ -187,6 +350,20 @@ function longhouse(g,p,age,t){
   }
   g.box(0,.096,1.28,1.14,.21,.62,improved?stone:pitch)
   g.box(0,.219,1.162,1.01,.19,.471,improved?'#8c8876':worn)
+  if(p.detail){
+    if(improved)masonry(g,0,0,0,3,.31,2.17,2)
+    else boards(g,3.06,2.21,.318,12)
+    for(const s of both){
+      // Porch half trusses, a pair of storm stays and an iron-capped mooring bollard.
+      g.beam([s*.448,.7,1.278],[s*.205,1.148,1.278],.042,worn,4)
+      g.beam([s*.446,.681,1.267],[s*.46,1.082,.885],.033,oak,4)
+      g.beam([s*.945,.401,.901],[s*1.242,1.316,.891],.048,pitch,4)
+      rope(g,[s*1.39,1.468,-.872],[s*1.47,.327,-1.172],.097)
+      g.tube(s*1.26,.543,1.052,.071,.059,.26,pitch,7)
+      g.tube(s*1.26,.663,1.052,.086,.086,.072,iron,7)
+      rope(g,[s*.463,.642,1.316],[s*1.26,.621,1.052],.144)
+    }
+  }
   cabin(g,0,.28,-.065,2.57,1.78,1.13,.933,p,0,upper?'slate':'sail')
   if(!upper){
     // A prow salvaged from the wreck braces the first sailcloth roof.
@@ -213,6 +390,7 @@ function longhouse(g,p,age,t){
     g.box(-.88,1.994,-.44,.371,1.33,.354,stone)
     g.box(-.88,2.63,-.44,.464,.136,.451,iron)
     g.box(-.88,2.708,-.44,.281,.031,.263,dark)
+    if(p.detail)masonry(g,-.88,1.815,-.44,.371,.742,.354,5)
   }
   if(upper){
     g.box(.707,2.302,.003,.697,.496,.64,oak)
@@ -220,6 +398,18 @@ function longhouse(g,p,age,t){
     g.box(.707,2.34,.378,.078,.229,.066,pitch)
     g.tube(.707,2.761,.003,.728,.087,.468,p.deep,4,PI/4)
     g.tube(.707,2.974,.003,.148,.049,.166,brass,5)
+    if(p.detail){
+      for(let i=0;i<4;i++){
+        g.push(.707,2.527,.003,i*PI/2)
+        for(let j=0;j<4;j++){
+          const x=.553-j*.12
+          g.quad([-x,j*.112,x],[x,j*.112,x],[x-.136,j*.112+.126,x-.136],[-x+.136,j*.112+.126,x-.136],shales[(i+j*3)%8])
+        }
+        g.box(.18, -.184, .345,.026,.176,.036,pitch)
+        g.box(-.18,-.184, .345,.026,.176,.036,pitch)
+        g.pop()
+      }
+    }
   }
   if(maritime){
     for(const s of both){
@@ -240,6 +430,20 @@ function lodge(g,p){
   g.box(.442,.592,.667,.33,.534,.059,p.cloth)
   g.quad([.292,.592,.704],[.441,.762,.704],[.592,.592,.704],[.441,.427,.704],brass)
   keg(g,1.018,0,.523,.942)
+  if(p.detail){
+    masonry(g,-.674,1.42,-.352,.239,.543,.272,4)
+    // Small lean-to over the woodpile, a rain barrel and a bound extra bundle.
+    for(const z of [-.87,.12])g.beam([1.31,0,z],[1.31,.647,z],.043,oak,4)
+    for(let i=0;i<6;i++){
+      const z=-.969+i*.19
+      g.quad([.69,1.019,z],[1.429,.619,z],[1.429,.619,z+.187],[.69,1.019,z+.187],timber[(i+3)%6])
+    }
+    for(let j=0;j<3;j++)for(let i=0;i<3-j;i++){
+      const x=.85+.195*i+.094*j,h=.09+.158*j
+      g.beam([x,h,-.856],[x,h,.154+.057*sin(j*4+i)],.096,j%2?oak:worn,6)
+    }
+    chest(g,.397,0,1.109,.448,.187)
+  }
   for(let i=0;i<3;i++){
     const x=-1.091+i*.192
     g.beam([x,.107,1.092],[x,.107,.573],.091,i===1?oak:worn,5)
@@ -247,6 +451,17 @@ function lodge(g,p){
 }
 function yard(g,p,t){
   g.box(0,.042,0,3.11,.094,2.48,'#755a40')
+  if(p.detail){
+    boards(g,3.15,2.51,.096,15)
+    for(const s of both){
+      g.box(1.455*s,.326,-.258,.117,.102,1.87,oak)
+      for(let j=0;j<5;j++){
+        const z=-1.14+.409*j
+        g.tube(1.511*s,.291,z,.084,.07,.446,pitch,6)
+      }
+      rope(g,[s*1.35,.508,1.06],[s*.514,.441,1.114],.139)
+    }
+  }
   for(let j=0;j<16;j++){
     const a=2*PI*j/16,b=a+.29
     const arc=(angle,r)=>[.362+r*sin(angle),.098,.29+.608*r*cos(angle)]
@@ -275,6 +490,16 @@ function yard(g,p,t){
 }
 function range(g,p,t){
   g.box(0,.083,0,3.14,.143,2.695,'#765b3d')
+  if(p.detail){
+    boards(g,3.15,2.73,.157,16)
+    for(let i=0;i<5;i++){
+      const x=-.621+i*.474
+      g.box(x,.431,-.936,.464,.579,.363,grass[(i*3)%8])
+      for(const s of both)g.box(x+s*.144,.434,-.93,.023,.595,.387,pitch)
+    }
+    rope(g,[-1.415,1.494,.858],[-.78,1.523,-.973],.19)
+    keg(g,1.295,.157,1.053,.772)
+  }
   g.box(.31,.414,-.933,2.39,.579,.323,'#a37a43')
   for(const a of [-1,1]){
     const x=.402+a*.562
@@ -304,6 +529,23 @@ function range(g,p,t){
 }
 function watch(g,p,t){
   g.box(0,.158,0,1.774,.314,1.674,stone)
+  if(p.detail){
+    masonry(g,0,0,0,1.774,.314,1.674,2)
+    boards(g,1.888,1.83,2.105,11)
+    for(const s of both){
+      for(const a of both){
+        g.beam([s*.692,.384,a*.627],[s*.529,1.817,-a*.51],.041,worn,4)
+        g.beam([s*.51,1.329,a*.543],[s*.849,1.847,a*.85],.062,oak,5)
+        for(let i=0;i<3;i++)g.tube(s*.553,1.534+.042*i,a*.556,.118,.117,.028,worn,6)
+      }
+      rope(g,[s*.558,2.639,.582],[s*.896,2.027,.879],.064)
+      g.box(s*.888,2.348,0,.054,.094,1.793,pitch)
+      g.box(s*.86,2.158,0,.064,.061,1.754,oak)
+      for(const a of both)g.box(s*.191,2.421,a*.227,.046,.523,.044,iron)
+    }
+    keg(g,-1.114,0,.538)
+    chest(g,.866,0,1.142,.519,-.16)
+  }
   for(const s of both)for(const a of both){
     g.beam([s*.71,.226,a*.69],[s*.498,2.034,a*.498],.124,oak,4)
     g.box(s*.7,.307,a*.7,.343,.307,.343,iron)
@@ -320,7 +562,17 @@ function watch(g,p,t){
   g.tube(0,3.052,0,1.301,.116,.643,tar[1],4,PI/4)
   for(let j=0;j<4;j++){
     g.push(0,0,0,j*PI/2)
-    for(let i=0;i<4;i++){
+    if(p.detail)for(let i=0;i<6;i++){
+      const n=8-i,at=(u,x,y=0)=>[(.962-.864*u)*x,2.765+.643*u+y,.962-.864*u]
+      for(let j=0;j<n;j++){
+        const u=i/6-.019,v=(i+1)/6,a=2*j/n-1,d=2*(j+1)/n-1.008
+        const a1=at(u,a,.024),b1=at(u,d,.023)
+        g.quad(a1,b1,at(v,d),at(v,a),shales[(j*5+i*3)%8])
+        g.quad(a1,b1,at(u,d,-.026),at(u,a,-.026),pitch)
+        g.tri(a1,b1,at(u+.014,a+.04,.027),'#81918d')
+      }
+    }
+    else for(let i=0;i<4;i++){
       const u=i*.25,v=u+.25
       const at=(q,side,raised=0)=>[side*(.919-.838*q),2.736+.643*q+raised,.929-.837*q]
       g.quad(at(u,-1),at(u,1),at(v,1),at(v,-1),i===1?p.cloth:i===0?p.deep:i===2?p.slate:tar[2])
@@ -342,6 +594,7 @@ function watch(g,p,t){
 }
 function forge(g,p,t){
   g.box(0,.11,0,3.185,.22,2.41,stone)
+  if(p.detail)masonry(g,0,0,0,3.185,.22,2.41)
   cabin(g,-.759,.171,-.157,1.261,1.586,1,.633,p,0,'slate')
   // Banded chimney and polygonal furnace.
   g.tube(.73,.851,-.233,.834,.55,1.373,'#56575a',7)
@@ -354,6 +607,30 @@ function forge(g,p,t){
   g.box(.726,.493,.699,.431,.379,.044,'!#ffda68')
   for(const j of [-1,0,1])g.box(.726+j*.18,.514,.73,.043,.42,.077,dark)
   g.box(.726,1.142,.433,1.045,.112,.565,steel)
+  if(p.detail){
+    // The firebox is laid in stone over a vaulted opening. Rotate the seams
+    // halfway around a block on alternate courses as the flue narrows.
+    const radius=y=>y<=1.54?.834-(y-.164)*.207:y<1.93?.58-(y-1.42)*.464:.355-(y-1.93)*.041
+    for(let i=0;i<13;i++){
+      const lo=.218+i*.191,hi=lo+.178,n=i<8?13:9
+      const pos=(a,y,r=0)=>[.73+(radius(y)+.019+r)*sin(a),y,-.233+(radius(y)+.019+r)*cos(a)]
+      for(let j=0;j<n;j++){
+        const q=noise(i*21+j),a=(j+i%2*.49)*2*PI/n,v=a+2*PI/n-.019
+        const a1=pos(a,lo,.019*q),b1=pos(v,lo,.014*q),c1=pos(v,hi),d1=pos(a,hi)
+        g.quad(a1,b1,c1,d1,chalk[Math.floor(q*7)])
+        g.quad(d1,c1,pos(v,hi+.009,-.028),pos(a,hi+.009,-.028),'#575451')
+      }
+    }
+    for(let i=0;i<9;i++){
+      g.push(.726,.749,.727,0,1,0,(i+.5)*PI/9)
+      g.box(.38,0,0,.149,.113,.115,chalk[i%7]);g.pop()
+    }
+    for(const s of both)g.box(.726+s*.381,.494,.72,.152,.538,.153,'#625044')
+    g.tube(.73,2.811,-.233,.353,.354,.038,tar[3],12)
+    g.tube(.73,2.836,-.233,.267,.267,.027,'!#cd5829',12)
+    g.tube(.73,2.856,-.233,.223,.223,.014,dark,12)
+    for(let i=0;i<4;i++)g.box(-1.128+i*.147,.6,.782,.085,.351,.074,pitch,.221)
+  }
   g.tube(-.275,.445,.976,.235,.197,.494,oak,7)
   g.box(-.273,.787,.975,.335,.25,.268,iron)
   g.box(-.259,.94,.979,.644,.13,.338,steel)
@@ -371,6 +648,29 @@ function forge(g,p,t){
   }
 }
 function dock(g,p,t){
+  if(p.detail){
+    for(const s of both){
+      g.box(s*1.206,.095,0,.187,.184,3.17,pitch)
+      for(const z of [-1.447,0,1.42]){
+        g.tube(s*1.533,-.34,z,.114,.107,.929,pitch,9)
+        for(let i=0;i<3;i++)g.tube(s*1.533,.321+i*.042,z,.116,.116,.03,worn,8)
+      }
+      for(let i=0;i<2;i++)rope(g,[s*1.532,.442,i*1.422-1.422],[s*1.532,.452,i*1.422],.118)
+      rope(g,[.916,2.256,-.429],[1.516*s,.443,-1.458],.13,5)
+    }
+    // The crane's pulley, tied-off fall and coiled spare line.
+    g.push(.934,1.988,1.206,0,1,0,PI/2)
+    g.tube(0,0,0,.132,.132,.174,iron,10)
+    g.tube(0,0,0,.061,.061,.203,worn,9);g.pop()
+    for(let i=0;i<4;i++){
+      const r=.117+i*.036
+      for(let j=0;j<12;j++){
+        const edge=(q,u)=>[.319+u*sin(q*PI/6),.309+.007*sin(q*PI/3),-.662+u*cos(q*PI/6)]
+        g.quad(edge(j,r),edge(j+1,r),edge(j+1,r+.031),edge(j,r+.031),i%2?bone:worn)
+      }
+    }
+    chest(g,.318,.297,.092,.415,.164)
+  }
   for(let i=0;i<13;i++){
     const offset=.035*cos(i*2.3),z=i*.243-1.457
     g.box(offset,.201,z,3.367-.056*(i%4),.172,.234,timber[(i*5)%6],.004*sin(i*3.19))
@@ -396,7 +696,7 @@ function dock(g,p,t){
 const structures={Hall:longhouse,Lodge:lodge,Yard:yard,Range:range,Watch:watch,Forge:forge,Dock:dock}
 function building(g,e,age,t,low){
   if(!Object.hasOwn(structures,e.k))return
-  const p=team(e.s),clock=low?1.32:t
+  const p=low?team(e.s):{...team(e.s),detail:true},clock=low?1.32:t
   if(e.left>0&&e.total>0){
     // Stage the scaffolding from raw floor to timber ribs. Never imply a usable
     // finished landmark until the server says the last tick is complete.

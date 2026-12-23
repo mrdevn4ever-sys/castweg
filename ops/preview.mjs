@@ -18,6 +18,9 @@ import '../web/island.js'
 import '../web/actors.js'
 import '../web/structures.js'
 import '../web/scene.js'
+import '../web/home.js'
+import '../web/port.js'
+import '../web/farm.js'
 const G=globalThis.World3D
 const args=process.argv.slice(2)
 const option=k=>args.find(x=>x.startsWith('--'+k+'='))?.slice(k.length+3)
@@ -29,14 +32,24 @@ const runner=fileURLToPath(new URL('./preview_gl.py',import.meta.url))
 const camera=option('camera')?.split(',').map(Number)
 if(camera&&(camera.length!==5||camera.some(v=>!Number.isFinite(v))||camera[2]<=0))throw Error('Use --camera=x,z,worldWidth,yaw,pitch')
 const presets={
+ fields:{cam:[18.8,14.3,27,.57,.8],now:16420,full:true},
+ village:{cam:[14.5,17.8,39,.47,.76],now:15600,full:true},
+ night:{cam:[13.4,20.9,36,.32,.63],now:18700,full:true},
+ camp:{cam:[12,18,33,-.31,.79],now:18700,full:true},
  harbor:{cam:[10.3,19.72,30.8,.29,.45],now:18240,full:true},
  battle:{cam:[40.48,27.83,17.9,-.273,.61],now:13667,full:true},
  landing:{cam:[8.2,15.4,22,-.49,.735],now:3200,full:false}
 }
 const only=option('only')
-if(only&&!Object.hasOwn(presets,only))throw Error('Expected harbor, battle or landing.')
+if(only&&!Object.hasOwn(presets,only))throw Error('Unknown camera preset.')
 if(!reel)mkdirSync(dest,{recursive:true})
 function snapshot(name){
+ if(['camp','village','night','fields'].includes(name)){
+  const home=Harbor.create(0)
+  if(name!=='camp')home.done=Array.from({length:19},(_,i)=>i)
+  if(name==='night')home.lit=604800000
+  return Port3D.snapshot(home,name==='night')
+ }
  const b=Sim.create(0)
  if(name==='landing')return Sim.view(b,0)
  // Fixture-only staging with the live model catalog, real pad and fire sites.
@@ -109,19 +122,19 @@ function frame(b,now,motion,cam,frames,full=true){
   uniforms:{...G.uniforms(b,now,low),eye:C.eye,center:C.p,sun:G.sun,
    view:[width,height],shadowPixel:1/shadow,shadows:0,sight:1}}
  const json=()=>Buffer.from(JSON.stringify(meta)+'\n')
- if(!frames)return Buffer.concat([json(),dynamic])
+ if(!frames)return Buffer.concat([json(),dynamic,G.fieldTexture(b,side,full)])
  const {earth,water}=G.fixed(b.map,low)
  const meshes=[encode(earth),dynamic,encode(water)]
  Object.assign(meta,{size:[width,height],shadow,fogSize:[320,192],meshBytes:meshes.map(m=>m.length),
   vert:G.vert,frag:G.frag,depth:G.depth,lightVP:Array.from(G.matrix(G.light)),frames})
  console.log(width+'×'+height,meshes.map(m=>m.length/84).join(' + '),'triangles')
- return Buffer.concat([json(),...meshes,G.visibility(b,side,full)])
+ return Buffer.concat([json(),...meshes,G.fieldTexture(b,side,full)])
 }
 function* film(){
  // Two continuous orbits with a cut between the staged formations. The same
  // simulation ticks at 10 Hz, with the live motion interpolator at 24 fps.
  const fps=24,perShot=4*fps
- for(const name of ['harbor','battle']){
+ for(const name of ['village','fields','battle','night']){
   const b=snapshot(name),motion=new G.Motion(),first=b.t
   for(const u of b.units){
    let cmd
@@ -136,16 +149,18 @@ function* film(){
   }
   for(let i=0;i<perShot;i++){
    const now=presets[name].now+i*1000/fps
-   while(b.t<first+Math.floor(i*10/fps)){
+   while(!b.port&&b.t<first+Math.floor(i*10/fps)){
     Sim.tick(b)
     if(b.end)throw Error('Staged match finished early')
     motion.resolve(b,0,presets[name].now+(b.t-first)*100,low)
    }
    const t=i/(perShot-1),f=.28*t+.72*t*t*(3-2*t)
-   const cam=name==='harbor'?[11.4-1.17*f,19.8,32.8-2.12*f,-.43+.76*f,.472-.019*f]
+   const cam=name==='village'?[14.7,18.8-1.1*f,40.6-3*f,.19+.41*f,.68+.1*f]
+    :name==='fields'?[19.8+1.41*f,14.6,23.94-3.58*f,.56-.47*f,.75-.08*f]
+    :name==='night'?[14.9-2.4*f,21.96,35-2*f,.36-.42*f,.62-.07*f]
     :[40.74-1.12*f,27.82,18.95-1.47*f,-.396+.61*f,.632-.053*f]
    if(i%fps===0)console.log(name,i/fps+' s')
-   yield frame(b,now,motion,cam,name==='harbor'&&i===0?perShot*2:0)
+   yield frame(b,now,motion,cam,name==='village'&&i===0?perShot*4:0)
   }
  }
 }

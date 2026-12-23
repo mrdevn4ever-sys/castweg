@@ -39,6 +39,7 @@ Use JDK 21, the Android SDK platform 36 and build tools 36.0.0. The generated pr
 ```sh
 npx --no-install cap add android
 npx --no-install cap sync android
+node brand.mjs android
 cd android
 ./gradlew :app:assembleDebug
 ```
@@ -52,6 +53,7 @@ Use macOS with Xcode 26 or newer. The generated project targets iOS 15 or newer.
 ```sh
 npx --no-install cap add ios --packagemanager SPM
 npx --no-install cap sync ios
+node brand.mjs ios
 npx --no-install cap open ios
 ```
 
