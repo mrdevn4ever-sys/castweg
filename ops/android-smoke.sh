@@ -36,11 +36,11 @@ hw.lcd.height=1440
 hw.lcd.density=280
 hw.keyboard=yes
 hw.gpu.enabled=yes
-hw.gpu.mode=swiftshader_indirect
+hw.gpu.mode=swiftshader
 hw.initialOrientation=landscape
 PROFILE
 adb start-server
-emulator -avd CastawayTest -no-window -no-snapshot -gpu swiftshader_indirect -feature -Vulkan -no-boot-anim -no-audio -camera-back none -camera-front none -cores 4 -memory 3072 > "$RUNNER_TEMP/device.log" 2>&1 &
+emulator -avd CastawayTest -no-window -no-snapshot -gpu swiftshader -feature -Vulkan -no-boot-anim -no-audio -camera-back none -camera-front none -cores 4 -memory 3072 > "$RUNNER_TEMP/device.log" 2>&1 &
 emulator_pid=$!
 cleanup(){
   if timeout 10 adb get-state >/dev/null 2>&1; then
@@ -69,7 +69,9 @@ adb logcat -v brief -s AndroidRuntime:E Capacitor/Console:E chromium:E > checks/
 adb shell am start -W -n "$app/.MainActivity"
 capture(){
   for attempt in 1 2 3; do
-    if timeout 15 adb exec-out screencap -p > "checks/$1.png" && [[ $(stat -c %s "checks/$1.png") -gt 7000 ]]; then
+    if timeout 45 adb shell screencap -p "/sdcard/$1.png" &&
+       timeout 15 adb pull "/sdcard/$1.png" "checks/$1.png" &&
+       [[ $(stat -c %s "checks/$1.png") -gt 7000 ]]; then
       timeout 10 adb shell pidof "$app" && return 0
     fi
     sleep 3
@@ -113,13 +115,13 @@ PY
   done
   return 1
 }
-sleep 15
+sleep 23
 capture menu
 control "Set sail" menu tap
 sleep 3
 capture voyages
 control "The First Fire" voyages tap
-sleep 10
+sleep 17
 capture landing
 # The 10 Hz HUD can keep the accessibility service busy. With the game
 # confirmed in front, use the measured button center on this exact display.

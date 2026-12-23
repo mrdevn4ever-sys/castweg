@@ -1,5 +1,9 @@
 name: Android device check
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'ops/android-smoke.sh'
   workflow_dispatch:
     inputs:
       build:
@@ -18,21 +22,35 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Resolve the packaged Android build
         id: select
         env:
           SELECTED: ${{ inputs.build }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           id="$SELECTED"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            # A test-only edit can reuse the exact APK even if the Apple runner is pending.
+            selection=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=Castaway-Android-debug&per_page=50" \
+              --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id) | [.workflow_run.id,.workflow_run.head_sha] | @tsv')
+            read -r id sha <<< "$selection" || true
+            if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$sha" HEAD || ! git diff --quiet "$sha" HEAD -- native web .github/workflows/build.yml; then
+              echo "No matching APK. The packaging workflow handles runtime changes."
+              exit 0
+            fi
+          fi
           [[ $id =~ ^[0-9]+$ ]]
           echo "id=$id" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v8
+        if: steps.select.outputs.id != ''
         with:
           name: Castaway-Android-debug
           run-id: ${{ steps.select.outputs.id }}
           github-token: ${{ github.token }}
           path: handset
       - name: Start a clean emulator and play through the first landing
+        if: steps.select.outputs.id != ''
         run: bash ops/android-smoke.sh
       - uses: actions/upload-artifact@v6
         if: always()
