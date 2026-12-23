@@ -3,6 +3,12 @@ name: Castaway builds
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+      - 'ops/android-smoke.sh'
+      - '.github/workflows/handset.yml'
+      - 'ops/package-play.py'
   workflow_dispatch:
 
 permissions:

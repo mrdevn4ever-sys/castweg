@@ -1,0 +1,42 @@
+CASTAWAY    /    THE BROKEN BELL
+Driftwood   •   Stone   •   Iron   •   Sail
+
+Extract the entire ZIP into a writable folder.
+
+Play on your computer
+  Open web/index.html in a modern browser. Rotate with Q or E and zoom
+  with the wheel. Choose Set sail and play The First Fire. Clear all
+  eight Voyages to reach Seven ships home. The solo save is local.
+
+Inspect the graphics
+  Open docs/Castaway_Theater.html for a fight or docs/Castaway_Harbor.html
+  for the settlement. Both viewers need WebGL 2. Drag to rotate a fight,
+  press Next hit, and turn Sound on to hear individual impacts.
+
+Play over a trusted home Wi-Fi network
+  The Windows host needs Node.js 24 from https://nodejs.org/
+  No npm command or store account is needed.
+  1. Connect the computer and phones to the same private network.
+  2. Open Play-WiFi.cmd. Choose the correct network interface.
+  3. Verify the private address. Type START to listen.
+  4. Open the displayed address in a browser on each device.
+  5. Choose Multiplayer and Create room on the first device.
+     Enter the six digits on the second device and press Join.
+  6. Leave the host window open. Press Ctrl+C when finished.
+
+Use test profiles for this local network session. Traffic uses HTTP.
+Keep the server off public networks. Do not forward its port.
+The local server and the solo file have separate saves. The native
+test app starts offline. Connect phones through the displayed browser
+address for Wi-Fi duels. Use Start-Windows.cmd for a host-only session.
+
+Controls
+  Drag the island to pan. Twist two fingers to turn. Pinch to zoom.
+  Tap your Runner and then a fire. Build a Yard. Train two Guards.
+  Fire control scores after one minute. Ships can hold the flooded Shoal.
+  The Hall loses its protection at 5:00. First to 720 points wins.
+  At 9:00 a score lead wins. A tie allows one minute of overtime.
+
+Official project
+  https://github.com/mrdevn4ever-sys/castweg
+

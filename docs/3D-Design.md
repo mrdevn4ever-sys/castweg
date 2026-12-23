@@ -2,14 +2,14 @@
 
 ## 3D battle design and implementation
 
-This addendum supersedes the fixed battle camera and Home rotation in GDD v1.1 §§8 and 11, and the Canvas-only client description in §12. It also records which presentation features are in the build. The simulation, economy, scoring and server authority remain unchanged.
+This addendum supersedes the fixed battle camera and Home rotation in GDD v1.1 §§8 and 11, and the Canvas-only client description in §12. It also records which presentation features are in the build. Combat balance and scoring use the same rules. Online Home progression now uses a separate [server ledger](Services.md).
 
 | Surface | Rendering and player control |
 | --- | --- |
 | Battle | WebGL 2 draws a three-dimensional island, structures, troops, animals, siege equipment and ships. Rotate, tilt, zoom and pan an orthographic camera. |
 | Tactical overlay | A transparent Canvas 2D layer projects symbols from the same world coordinates. HTML controls stay upright as the island turns. |
 | Compatibility view | Canvas 2D draws the battle from a fixed, north-up angle when the 3D renderer is unavailable. Pan, zoom and commands use the same match state. |
-| Harbor | A side-on illustration gives a quick project overview. **Explore in 3D** opens the same settlement in real time. Switch between Village, Hall, Fields and Shore, rotate and zoom freely or change the sunlight. |
+| Harbor | A side-on illustration gives a quick project overview. **Explore in 3D** opens the same settlement in real time. Switch between Village, Hall, Fields, Shore and Scout, rotate and zoom freely or change the sunlight. |
 
 The [landing](Landing-3D.png), [fighting](Battle-3D.png) and [waterfront](Harbor-3D.png) images show the 3D battlefield. The permanent Harbor grows from a [survivors’ camp](Camp-3D.png) into a [working village](Village-3D.png). Switch to [night](Night-3D.png) for a view of the timed Lantern Feast. Each 3D scene uses the same geometry, shader and quality controls as combat. The dusk switch changes presentation only.
 
@@ -48,6 +48,16 @@ The top bar keeps supplies, control of the fires, score and time in view. **Left
 
 Local battles save one checkpoint on entry, every 50 ticks (five seconds of simulation time) and when the page is hidden. **Save and return home** preserves the checkpoint. **Continue** restores the battle, order history, camera, selection and three groups. Starting another local battle replaces the slot. **Leave** discards it. Replays and online matches do not write to this slot. Opening the menu during an online match leaves the battle live.
 
+## Character and damage revision
+
+The camera can now inspect the Runner at the harbor. **Scout** frames the body at 1.65 tiles above datum. In battle, pinch to reach a 4.35-tile horizontal span on a landscape phone. Close models use individual eyelids, eyebrows, ears, jaw and nose contours, varied hair and facial hair, articulated hands, clothing, footwear and equipment. Clothing and armor identify the side and role at distance. The same body construction serves workers and troops. Buildings and trainable units change appearance with the age.
+
+Each visible hit carries the target, tick, actual health removed and lethal flag. Armor, upgrades, wildlife damage limits and overkill are already included. Only an observed attacker supplies an origin. Hidden splash casualties stay out of the event feed and live kill counters. The renderer interpolates the attack, recoil, flinch and fall. The two-tick ranged windup starts the projectile. The target loses health at the server’s contact tick. A real-time visual tail persists after its target has left selection and pathfinding.
+
+Metal glances throw short sparks, timber breaks into spinning splinters, hull strikes displace water and heavy damage adds smoke and fire. The roof and support frame settle onto rubble over roughly 0.9 seconds. Smoke blends with depth testing after the opaque scene. The adaptive audio distinguishes weapons, impacts, splashes and structural failure. Hit vibration is opt-in and depends on device support.
+
+The [battle viewer](Castaway_Theater.html) exposes all four encounters with a movable camera. **Next hit** pauses just after the next registered contact. The [film](Combat.mp4) uses staged positions, selected damage states, an unobstructed camera and the rules engine. The close fight runs at 0.8×. Other shots use normal time. An offline mix follows the same contact timeline. The camera, lighting, animations and actual damage come from the game code. Neither clip nor viewer measures performance on a device.
+
 ## Motion and sound
 
 The simulation advances ten times per second. Normal rendering interpolates short movement updates over 90 milliseconds. Large position changes snap into place. The animation turns a model toward its visible target, then poses the hands, elbows, knees and feet around the weapon and stride. A Guard braces behind a shield, a Pike lowers the shaft and a Bow draws the string. The Ram beam travels inside its frame. The Sling basket swings about a pivot.
@@ -62,31 +72,34 @@ The local audio system synthesizes surf, wind, rain, bell strikes, bowed fifths 
 
 ## Measured geometry
 
-Counts below are triangles emitted by the current JavaScript mesh builders. They cover both teams, stationary and moving poses, and attack cycles. Ranges reflect temporary geometry during attacks. They exclude shadows, UI and any separate projectile trails.
+Counts below are sampled triangles per animated body, including equipment, across ages and poses. The worker and infantry counts use the same units as a combat deployment. The renderer selects detail by projected size, visibility and crowding.
 
-| Model | Standard | Reduced effects |
-| --- | ---: | ---: |
-| Worker | 411 | 286 |
-| Runner | 373 | 245 |
-| Guard | 510 | 350 |
-| Pike | 431 | 271 |
-| Axe | 410 | 253 |
-| Bow | 499 | 350 |
-| Bolt | 475 | 318 |
-| Ram | 800 | 752 |
-| Sling | 588–608 | 516–536 |
-| Skiff | 556 | 540 |
-| Cutter | 420 | 404 |
-| Bombard | 628–644 | 612–628 |
-| Boar | 194 | 192 |
+| Model | Reduced | Normal | Close |
+| --- | ---: | ---: | ---: |
+| Worker | 588–730 | 1,769–1,975 | 5,019–5,475 |
+| Runner | 457–537 | 1,686–1,830 | 5,000–5,304 |
+| Guard | 588–793 | 1,879–2,247 | 5,101–6,149 |
+| Pike | 517–759 | 1,686–2,091 | 4,776–5,861 |
+| Axe | 605–851 | 1,774–2,183 | 4,864–5,953 |
+| Bow | 569–685 | 1,853–2,033 | 5,075–5,455 |
+| Bolt | 604–857 | 1,796–2,228 | 4,814–5,950 |
+| Ram | 752–1,020 | 920–1,316 | 920–1,316 |
+| Sling | 516–756 | 708–1,036 | 708–1,036 |
+| Skiff | 540–797 | 928–1,441 | 928–1,441 |
+| Cutter | 404–661 | 888–1,785 | 888–1,785 |
+| Bombard | 612–885 | 1,288–2,201 | 1,288–2,201 |
 
-| Structure or landmark | Standard | Reduced effects |
-| --- | ---: | ---: |
-| Hall · Driftwood / Stone / Iron / Sail | 4,700 / 5,108 / 5,558 / 5,634 | 1,276 / 1,312 / 1,294 / 1,370 |
-| Lodge / Yard / Range | 3,772 / 3,537 / 3,084 | 922 / 1,407 / 1,164 |
-| Watch / Forge / Dock | 2,757 / 3,694 / 4,670 | 803 / 1,122 / 1,634 |
-| Signal fire · dry / flooded | 416–417 / 596–597 | 416–417 / 596–597 |
-| Wreck, each | 1,758 | 1,758 |
+| Structure | Driftwood | Stone | Iron | Sail |
+| --- | ---: | ---: | ---: | ---: |
+| Hall | 4,700 | 6,224 | 5,862 | 6,123 |
+| Yard | 3,645 | 3,769 | 3,937 | 4,074 |
+| Lodge | 3,254 | 4,100 | 3,786 | 3,969 |
+| Range | 3,084 | 3,228 | 3,321 | 3,402 |
+| Dock | 4,670 | 4,894 | 5,074 | 5,514 |
+| Watch | 2,757 | 3,009 | 3,433 | 3,597 |
+| Forge | 3,794 | 3,838 | 3,974 | 4,237 |
+
+All four representations are checked for geometry. The technology requirements still determine when a structure can be built. The Dock and Forge variants do not bypass prerequisites.
 
 | Island with trees, plants, farms and two wrecks | Standard | Reduced effects |
 | --- | ---: | ---: |
@@ -95,7 +108,9 @@ Counts below are triangles emitted by the current JavaScript mesh builders. They
 | Salt Steps | 248,351 | 112,069 |
 | Bell Inlet | 243,882 | 112,178 |
 
-Water adds 20,336 triangles on standard settings or 5,084 on reduced settings. The opening view of Sounding Bay adds 10,383 dynamic triangles or 5,221 reduced. The first main pass therefore submits **280,927 or 121,747 triangles**. In the standard 3D Harbor, the full village adds 57,280 dynamic triangles before the festival. A shadow refresh submits land and dynamic geometry again.
+Water adds 20,336 triangles on standard settings or 5,084 on reduced settings. At 850 × 390 CSS pixels and an 18-pixel tile span, the opening camera adds up to 12,782 dynamic triangles or 6,801 reduced in the [rendering test](Rendering.json). A shadow refresh submits land and opaque dynamic geometry again.
+
+The camera favors the center of a crowded battle. When more than 13 fighters are near the lens, three can keep close detail, another seven can keep medium detail, and the rest keep articulated silhouettes. Short-lived poses amortize geometry work for simpler moving and idle models. Locations interpolate every frame. Turns, windups, hits and falling bodies bypass pose reuse. The normal calculation reuses typed arrays, avoiding a temporary list for every shared vertex in the scene.
 
 The renderer uploads fixed land and sea buffers when the map or quality changes. It combines individually cached buildings with visible dynamic geometry. Finished structures with animated fixtures refresh in staggered 86 ms windows. New construction stages and ages invalidate the cache immediately. Each vertex uses 28 bytes. The shadow depth texture is capped at 2,048 × 2,048. Shadow updates are spaced at least 65 ms apart, or 185 ms with reduced effects. Reduced effects also simplify actors and water and suppress extra rain, smoke and attack glows. The 3D camera remains available on this setting.
 

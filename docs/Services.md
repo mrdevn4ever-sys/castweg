@@ -149,3 +149,12 @@ ffmpeg -i ../film.mp4 -i ../score.wav -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -
 ```
 
 The JSON timeline contains `duration` in seconds and a `cues` array. Each cue holds `time`, sound key `k`, stereo `pan` from −1 to 1 and optional `gain`. The mixer writes 48 kHz stereo PCM16. A final argument of `effects` or `music` renders an individual stem.
+
+## Platform references
+
+- [Google Play one-time product lifecycle](https://developer.android.com/google/play/billing/lifecycle/one-time)
+- [Google Play ProductPurchaseV2 response](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2)
+- [Apple App Store Server Library for Node.js](https://github.com/apple/app-store-server-library-node)
+- [StoreKit unfinished transactions](https://developer.apple.com/documentation/storekit/transaction/unfinished)
+
+Review partial refunds with real sandbox records. The current Apple adapter treats a signed revocation as reversal of the remaining time for that receipt. It does not prorate fractional revocations. Google purchase tokens must pass server-side size and character validation. Validate the accepted format against actual purchase samples before enabling checkout.
