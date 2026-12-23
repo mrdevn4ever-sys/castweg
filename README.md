@@ -74,6 +74,7 @@ node --test test/*.test.mjs
 node ops/solo.mjs Castaway_Solo.html
 node ops/theater.mjs Castaway_Theater.html
 node ops/render-check.mjs
+node ops/economy-check.mjs
 node ops/bench.mjs 8 5400
 node ops/crowd.mjs 2 600
 sh ops/install.sh --check

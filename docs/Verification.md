@@ -84,3 +84,21 @@ An earlier 8-game collision test repeatedly missed the 100 ms target. The new lo
 3. Sign release builds and test both native clients on real devices. Validate device heat and frame rates across repeated 10-minute games. Instrument surrender frequency, spawn win rate, naval value, counter efficiency and actual battle length. Human balance still requires player matches.
 4. Validate recovery and deletion on real devices, settle sandbox purchases and refunds with both providers, verify the reconciled Home state and staff the report queue before accepting real payments or opening broad access. Review the working title and publish under cleared branding.
 5. New personal Google Play accounts created after 13 November 2023 require at least 12 continuously opted-in testers over 14 days before applying for production access. See [Google’s testing requirements](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en). The automated suite cannot satisfy that requirement.
+
+## Home economy audit
+
+[Thirty-six runs](Home.json) cover three login cadences, all three work splits where applicable, and free, single-service, bundle and continuously renewed configurations. All reach Sail, all 19 permanent works and a lit Lantern Feast with the original 4/4/2/2 crew. The scripted player fills the plan in project order and never cancels. Reproduce with `node ops/economy-check.mjs`. These controlled scenarios measure game timing. Player retention requires a live study.
+
+| Service | Sail, hourly checks | First feast, hourly checks | First feast, checks every 8 h | First feast, daily checks |
+| --- | ---: | ---: | ---: | ---: |
+| None | 114 h | 332 h | 336 h | 336 h |
+| Extra Hands, once | 114 h | 332 h | 336 h | 336 h |
+| Quick Rigging, once | 111 h | 328 h | 328 h | 336 h |
+| Full Nets, once | 102 h | 320 h | 320 h | 336 h |
+| Harbor Set, once | 99 h | 307 h | 312 h | 312 h |
+| Harbor Set, renewed weekly | 99 h | 289 h | 296 h | 312 h |
+
+A single Harbor Set saves 25 observed hours through the first feast with hourly visits. Keeping all benefits active saves 43 hours, about 13% of the free time. The maximum effective rate observed for that route is 332/289, roughly 1.149 times baseline. Different visits round the reported times to a different interval. A second lane alone changes the timing of individual projects without shortening this entire itinerary. Explain the shared budget at checkout. Treat a lack of perceived value in Extra Hands as a product risk.
+
+**Catalog decision.** Four fixed-duration services are implemented. The paid Bell Log, Slate Sails and Wreckside offers in the v1.1 design document remain design proposals. The shipping code has no paid cosmetic track, random item sales or tradable currency. The 20 earned marks dress the local profile and are distinct from the 19 permanent settlement works. Players can complete the full itinerary for free.
+

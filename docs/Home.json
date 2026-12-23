@@ -1,0 +1,582 @@
+{
+  "scope": "Offline simulation. Numbers are hours from a new harbor to the first visit observing each milestone. The crown checkpoint requires all 19 permanent works. Feast requires Lantern Feast lit.",
+  "policy": "Use default 4/4/2/2 crew, fill the four-slot waiting list in project order on each visit, and never cancel. Services start at zero, expire in seven days, and repeat weekly only in set-renewed. Check rates after each visit. Regression tests also inspect expiry boundaries.",
+  "runs": [
+    {
+      "hours": 1,
+      "plan": "free",
+      "split": 50,
+      "checks": 333,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 4,
+        "Iron": 38,
+        "Sail": 114,
+        "crown": 330,
+        "feast": 332
+      },
+      "peakWork": 1,
+      "peakIncome": 1
+    },
+    {
+      "hours": 1,
+      "plan": "hands",
+      "split": 25,
+      "checks": 333,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 4,
+        "Iron": 38,
+        "Sail": 114,
+        "crown": 330,
+        "feast": 332
+      },
+      "peakWork": 1,
+      "peakIncome": 1
+    },
+    {
+      "hours": 1,
+      "plan": "hands",
+      "split": 50,
+      "checks": 333,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 4,
+        "Iron": 38,
+        "Sail": 114,
+        "crown": 330,
+        "feast": 332
+      },
+      "peakWork": 1,
+      "peakIncome": 1
+    },
+    {
+      "hours": 1,
+      "plan": "hands",
+      "split": 75,
+      "checks": 333,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 4,
+        "Iron": 38,
+        "Sail": 114,
+        "crown": 330,
+        "feast": 332
+      },
+      "peakWork": 1,
+      "peakIncome": 1
+    },
+    {
+      "hours": 1,
+      "plan": "quick",
+      "split": 50,
+      "checks": 329,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 3,
+        "Iron": 36,
+        "Sail": 111,
+        "crown": 326,
+        "feast": 328
+      },
+      "peakWork": 1.15,
+      "peakIncome": 1
+    },
+    {
+      "hours": 1,
+      "plan": "nets",
+      "split": 50,
+      "checks": 321,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 4,
+        "Iron": 35,
+        "Sail": 102,
+        "crown": 318,
+        "feast": 320
+      },
+      "peakWork": 1,
+      "peakIncome": 1.15
+    },
+    {
+      "hours": 1,
+      "plan": "set",
+      "split": 25,
+      "checks": 308,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 3,
+        "Iron": 33,
+        "Sail": 99,
+        "crown": 305,
+        "feast": 307
+      },
+      "peakWork": 1.15,
+      "peakIncome": 1.15
+    },
+    {
+      "hours": 1,
+      "plan": "set",
+      "split": 50,
+      "checks": 308,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 3,
+        "Iron": 33,
+        "Sail": 99,
+        "crown": 305,
+        "feast": 307
+      },
+      "peakWork": 1.15,
+      "peakIncome": 1.15
+    },
+    {
+      "hours": 1,
+      "plan": "set",
+      "split": 75,
+      "checks": 308,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 3,
+        "Iron": 33,
+        "Sail": 99,
+        "crown": 305,
+        "feast": 307
+      },
+      "peakWork": 1.15,
+      "peakIncome": 1.15
+    },
+    {
+      "hours": 1,
+      "plan": "set-renewed",
+      "split": 25,
+      "checks": 290,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 3,
+        "Iron": 33,
+        "Sail": 99,
+        "crown": 287,
+        "feast": 289
+      },
+      "peakWork": 1.15,
+      "peakIncome": 1.15
+    },
+    {
+      "hours": 1,
+      "plan": "set-renewed",
+      "split": 50,
+      "checks": 290,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 3,
+        "Iron": 33,
+        "Sail": 99,
+        "crown": 287,
+        "feast": 289
+      },
+      "peakWork": 1.15,
+      "peakIncome": 1.15
+    },
+    {
+      "hours": 1,
+      "plan": "set-renewed",
+      "split": 75,
+      "checks": 290,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 3,
+        "Iron": 33,
+        "Sail": 99,
+        "crown": 287,
+        "feast": 289
+      },
+      "peakWork": 1.15,
+      "peakIncome": 1.15
+    },
+    {
+      "hours": 8,
+      "plan": "free",
+      "split": 50,
+      "checks": 43,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 8,
+        "Iron": 40,
+        "Sail": 120,
+        "crown": 336,
+        "feast": 336
+      },
+      "peakWork": 1,
+      "peakIncome": 1
+    },
+    {
+      "hours": 8,
+      "plan": "hands",
+      "split": 25,
+      "checks": 43,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 8,
+        "Iron": 40,
+        "Sail": 120,
+        "crown": 336,
+        "feast": 336
+      },
+      "peakWork": 1,
+      "peakIncome": 1
+    },
+    {
+      "hours": 8,
+      "plan": "hands",
+      "split": 50,
+      "checks": 43,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 8,
+        "Iron": 40,
+        "Sail": 120,
+        "crown": 336,
+        "feast": 336
+      },
+      "peakWork": 1,
+      "peakIncome": 1
+    },
+    {
+      "hours": 8,
+      "plan": "hands",
+      "split": 75,
+      "checks": 43,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 8,
+        "Iron": 40,
+        "Sail": 120,
+        "crown": 336,
+        "feast": 336
+      },
+      "peakWork": 1,
+      "peakIncome": 1
+    },
+    {
+      "hours": 8,
+      "plan": "quick",
+      "split": 50,
+      "checks": 42,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 8,
+        "Iron": 40,
+        "Sail": 112,
+        "crown": 328,
+        "feast": 328
+      },
+      "peakWork": 1.15,
+      "peakIncome": 1
+    },
+    {
+      "hours": 8,
+      "plan": "nets",
+      "split": 50,
+      "checks": 41,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 8,
+        "Iron": 40,
+        "Sail": 104,
+        "crown": 320,
+        "feast": 320
+      },
+      "peakWork": 1,
+      "peakIncome": 1.15
+    },
+    {
+      "hours": 8,
+      "plan": "set",
+      "split": 25,
+      "checks": 40,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 8,
+        "Iron": 40,
+        "Sail": 104,
+        "crown": 312,
+        "feast": 312
+      },
+      "peakWork": 1.15,
+      "peakIncome": 1.15
+    },
+    {
+      "hours": 8,
+      "plan": "set",
+      "split": 50,
+      "checks": 40,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 8,
+        "Iron": 40,
+        "Sail": 104,
+        "crown": 312,
+        "feast": 312
+      },
+      "peakWork": 1.15,
+      "peakIncome": 1.15
+    },
+    {
+      "hours": 8,
+      "plan": "set",
+      "split": 75,
+      "checks": 40,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 8,
+        "Iron": 40,
+        "Sail": 104,
+        "crown": 312,
+        "feast": 312
+      },
+      "peakWork": 1.15,
+      "peakIncome": 1.15
+    },
+    {
+      "hours": 8,
+      "plan": "set-renewed",
+      "split": 25,
+      "checks": 38,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 8,
+        "Iron": 40,
+        "Sail": 104,
+        "crown": 288,
+        "feast": 296
+      },
+      "peakWork": 1.15,
+      "peakIncome": 1.15
+    },
+    {
+      "hours": 8,
+      "plan": "set-renewed",
+      "split": 50,
+      "checks": 38,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 8,
+        "Iron": 40,
+        "Sail": 104,
+        "crown": 288,
+        "feast": 296
+      },
+      "peakWork": 1.15,
+      "peakIncome": 1.15
+    },
+    {
+      "hours": 8,
+      "plan": "set-renewed",
+      "split": 75,
+      "checks": 38,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 8,
+        "Iron": 40,
+        "Sail": 104,
+        "crown": 288,
+        "feast": 296
+      },
+      "peakWork": 1.15,
+      "peakIncome": 1.15
+    },
+    {
+      "hours": 24,
+      "plan": "free",
+      "split": 50,
+      "checks": 15,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 24,
+        "Iron": 48,
+        "Sail": 120,
+        "crown": 336,
+        "feast": 336
+      },
+      "peakWork": 1,
+      "peakIncome": 1
+    },
+    {
+      "hours": 24,
+      "plan": "hands",
+      "split": 25,
+      "checks": 15,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 24,
+        "Iron": 48,
+        "Sail": 120,
+        "crown": 336,
+        "feast": 336
+      },
+      "peakWork": 1,
+      "peakIncome": 1
+    },
+    {
+      "hours": 24,
+      "plan": "hands",
+      "split": 50,
+      "checks": 15,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 24,
+        "Iron": 48,
+        "Sail": 120,
+        "crown": 336,
+        "feast": 336
+      },
+      "peakWork": 1,
+      "peakIncome": 1
+    },
+    {
+      "hours": 24,
+      "plan": "hands",
+      "split": 75,
+      "checks": 15,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 24,
+        "Iron": 48,
+        "Sail": 120,
+        "crown": 336,
+        "feast": 336
+      },
+      "peakWork": 1,
+      "peakIncome": 1
+    },
+    {
+      "hours": 24,
+      "plan": "quick",
+      "split": 50,
+      "checks": 15,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 24,
+        "Iron": 48,
+        "Sail": 120,
+        "crown": 336,
+        "feast": 336
+      },
+      "peakWork": 1.15,
+      "peakIncome": 1
+    },
+    {
+      "hours": 24,
+      "plan": "nets",
+      "split": 50,
+      "checks": 15,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 24,
+        "Iron": 48,
+        "Sail": 120,
+        "crown": 336,
+        "feast": 336
+      },
+      "peakWork": 1,
+      "peakIncome": 1.15
+    },
+    {
+      "hours": 24,
+      "plan": "set",
+      "split": 25,
+      "checks": 14,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 24,
+        "Iron": 48,
+        "Sail": 120,
+        "crown": 312,
+        "feast": 312
+      },
+      "peakWork": 1.15,
+      "peakIncome": 1.15
+    },
+    {
+      "hours": 24,
+      "plan": "set",
+      "split": 50,
+      "checks": 14,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 24,
+        "Iron": 48,
+        "Sail": 120,
+        "crown": 312,
+        "feast": 312
+      },
+      "peakWork": 1.15,
+      "peakIncome": 1.15
+    },
+    {
+      "hours": 24,
+      "plan": "set",
+      "split": 75,
+      "checks": 14,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 24,
+        "Iron": 48,
+        "Sail": 120,
+        "crown": 312,
+        "feast": 312
+      },
+      "peakWork": 1.15,
+      "peakIncome": 1.15
+    },
+    {
+      "hours": 24,
+      "plan": "set-renewed",
+      "split": 25,
+      "checks": 14,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 24,
+        "Iron": 48,
+        "Sail": 120,
+        "crown": 288,
+        "feast": 312
+      },
+      "peakWork": 1.15,
+      "peakIncome": 1.15
+    },
+    {
+      "hours": 24,
+      "plan": "set-renewed",
+      "split": 50,
+      "checks": 14,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 24,
+        "Iron": 48,
+        "Sail": 120,
+        "crown": 288,
+        "feast": 312
+      },
+      "peakWork": 1.15,
+      "peakIncome": 1.15
+    },
+    {
+      "hours": 24,
+      "plan": "set-renewed",
+      "split": 75,
+      "checks": 14,
+      "milestones": {
+        "Driftwood": 0,
+        "Stone": 24,
+        "Iron": 48,
+        "Sail": 120,
+        "crown": 288,
+        "feast": 312
+      },
+      "peakWork": 1.15,
+      "peakIncome": 1.15
+    }
+  ]
+}
