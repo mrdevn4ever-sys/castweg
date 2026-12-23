@@ -136,7 +136,7 @@ if ! control "Build" landing tap; then
   esac
 fi
 # On a software GPU a new frame may arrive after the tap has returned.
-sleep 24
+sleep 25
 capture build
 if control "Yard" build inspect; then
   echo 'Yard visible to the Android accessibility service.' | tee checks/result.txt

@@ -34,8 +34,16 @@ jobs:
             # A test-only edit can reuse the exact APK even if the Apple runner is pending.
             selection=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=Castaway-Android-debug&per_page=50" \
               --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id) | [.workflow_run.id,.workflow_run.head_sha] | @tsv')
-            read -r id sha <<< "$selection" || true
-            if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$sha" HEAD || ! git diff --quiet "$sha" HEAD -- native web .github/workflows/build.yml; then
+            id=""
+            while read -r candidate sha; do
+              [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || continue
+              git merge-base --is-ancestor "$sha" HEAD || continue
+              git diff --quiet "$sha" HEAD -- native web .github/workflows/build.yml ':(exclude)native/README.md' || continue
+              id="$candidate"
+              echo "Using build $id with matching native and web sources at $sha"
+              break
+            done <<< "$selection"
+            if [[ -z "$id" ]]; then
               echo "No matching APK. The packaging workflow handles runtime changes."
               exit 0
             fi
@@ -53,7 +61,7 @@ jobs:
         if: steps.select.outputs.id != ''
         run: bash ops/android-smoke.sh
       - uses: actions/upload-artifact@v6
-        if: always()
+        if: always() && steps.select.outputs.id != ''
         with:
           name: Android-screen-checks
           path: checks/
