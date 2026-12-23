@@ -65,4 +65,4 @@ Set `CASTAWAY_API` to the HTTPS origin of a game server you operate before runni
 
 Before publication, clear the working title and development identifier, configure production signing, and test real devices for readability, touch controls, battery use, sleep and resume, memory pressure and reconnection. This build does not process payments.
 
-See the [Capacitor support policy](https://capacitorjs.com/docs/reference/support-policy), [Capacitor 9 toolchain requirements](https://capacitorjs.com/docs/updating/9-0), [Swift Package Manager guidance](https://capacitorjs.com/docs/ios/spm) and [GitHub standard runner reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
+See the [Capacitor support policy](https://capacitorjs.com/docs/reference/support-policy), [Capacitor 8 toolchain requirements](https://capacitorjs.com/docs/updating/8-0), [Swift Package Manager guidance](https://capacitorjs.com/docs/ios/spm) and [GitHub standard runner reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).

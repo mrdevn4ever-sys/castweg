@@ -12,6 +12,10 @@ The models, rigging, tide, shadows and lighting above come from the same JavaScr
 
 ![Taking the signal fire](docs/Battle-3D.png)
 
+## Rotate the island
+
+Open **[Castaway_Harbor.html](docs/Castaway_Harbor.html)** after downloading it. Select Driftwood, Stone, Iron or Sail. Tap **Night** and **Orbit**, drag to explore or pinch to zoom. This standalone study uses the game’s 3D renderer and requires WebGL 2. It never opens the account, changes a saved harbor or contacts the server. Rebuild it with `node ops/gallery.mjs docs/Castaway_Harbor.html` after editing the models.
+
 ## Start on Windows
 
 1. Download the repository with **Code → Download ZIP** and extract it. Open **web/index.html** in Edge, Chrome or Firefox for local solo play. The single-file edition from the packaging command below embeds all assets. Download it before opening. File preview apps may disable JavaScript.

@@ -16,9 +16,19 @@ The checks ran on a Linux development host with Node.js 24.24.0. The raw results
 | Audio | Synthesized music and effect scheduling, mute settings, reduced effects and page visibility with test audio and canvas adapters. |
 | Artwork | Seven 1600 × 900 frames and a 16-second 1088 × 612 silent reel rendered through Mesa GLES 3 with game shaders and 4× MSAA. The harbor, farm, night and battle arrangements are staged. The camp uses an empty Home ledger. Landing uses player fog. No HUD is composited. Settlement-Concept is a painting. Camp, Lantern-Feast and Sounding-Bay are earlier Canvas studies. |
 
+## Art review
+
+The [read-only viewer](Castaway_Harbor.html) has its own JavaScript submission test. It exercises all four settlement stages, camera presets, zoom, orbit and time of day. The local test report includes this additional test. The 3D game and its hosted build use separate scripts, so the addition of the standalone viewer leaves their bytes unchanged. The offscreen tests and recorded footage do not establish phone frame rates.
+
 ## Build evidence
 
+The [coastal graphics build](https://github.com/mrdevn4ever-sys/castweg/actions/runs/51290268807) packages game revision [a71feee](https://github.com/mrdevn4ever-sys/castweg/commit/a71feeedc4ac82cbd3f19fbe83dbfbc3d56e2c21). The hosted solo file matches the local build byte for byte. The Android debug package passed the workflow signature check and archive integrity checks. All 22 files in its web directory match the desktop source with the expected native bootstrap inserted. The Android package starts offline. Its SHA-256 digest is `4df4a768dfbf8dfd1048b42e48bae1ca2493bf142b8f3c631b0b10ad81de8d08`.
+
 [GitHub Actions run 51288584824](https://github.com/mrdevn4ever-sys/castweg/actions/runs/51288584824) verified the mobile build pipeline with the earlier 3D art. An earlier run failed when the runner could not install SDK 37. Capacitor 8.7.2, SDK 36 and the macOS 26 runner built the Android debug APK and iOS Simulator application. The repository workflow repeats these checks on each public main push. Confirm that the run and downloadable packages match the current commit before testing. Debug keys are temporary. Simulator builds cannot run on a physical iPhone.
+
+## Rendering stress check
+
+An additional synthetic scene submitted the models for 84 Runners, 26 Lodges, four Docks and both Halls with everything visible. This intentionally exceeds the usual number of buildings. Across 100 geometry passes per setting, every buffer was finite and each transform stack returned to zero. Standard geometry reached 155,250 dynamic triangles, with a median CPU preparation time of 14.06 ms and a 95th percentile of 25.20 ms. Reduced effects reached 55,496 triangles and 5.05 ms median, 8.44 ms at the 95th percentile. These are Node.js measurements on the development host. They exclude GPU upload, shading, the HUD, audio and network activity. They cannot predict frame rate on a phone.
 
 ## Small-server sizing
 
