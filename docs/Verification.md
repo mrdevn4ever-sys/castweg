@@ -1,0 +1,37 @@
+# Castaway • Verification and release limits
+
+The checks ran on a Linux development host with Node.js 24.24.0. The raw results are in **tests.txt**. All account and match checks use temporary local data. No external server, hardware purchase, audience acquisition or store account was commissioned.
+
+## What ran
+
+| Area | Evidence |
+| --- | --- |
+| Rules | Four symmetric maps, opening through Sail, worker reassignment, refunds, reach, terrain, counters, combat, weather, fog, wildlife, captures, ties, AI, eight scripted voyages and replay |
+| Harbor | Every free project, resource ceilings, plan cancellation, saved progress, seven-day benefits, second lane, shared 115% limit, timed expiry, pause, exact resumption and offline catch-up |
+| Client | In-process input handlers for solo landing, placement, training, research, services, save state and replays. These tests use simulated controls. |
+| Online | Two isolated client instances, real local HTTP, compressed event streams, private duels, War vs Ranked matchmaking, rating and influence, streamed voyage, guest restrictions, reconnect, restart, backup and rollback checks |
+| Season | 33-island graph, simultaneous claims, broken routes, ties, UTC rollover, chart awards and season resets with a synthetic clock |
+| Packaging | Single-file asset completeness, script parsing, native asset staging, configured origins, local HTTP delivery, LAN address selection and service script preflight |
+| 3D | Four maps, camera projection through both tide states, finite mesh buffers, actor motion, visibility checks and geometry for each unit and building. See [the 3D notes](3D-Design.md). |
+| Audio | Synthesized music and effect scheduling, mute settings, reduced effects and page visibility with test audio and canvas adapters. |
+| Artwork | Three 1920 × 1080 frames and an eight-second 960 × 540 silent camera reel rendered through Mesa GLES 3 with game shaders and 4× MSAA. The harbor and battle arrangements are staged. Landing uses player fog. No HUD is composited. Settlement-Concept is a painting. Camp, Lantern-Feast and Sounding-Bay are earlier Canvas studies. |
+
+## Small-server sizing
+
+| Rehearsal | 99th percentile for one batch | Slowest batch | Steps over 100 ms |
+| --- | ---: | ---: | ---: |
+| 8 AI games, 5,400 steps, peak 13 units per game | 8.49 ms | 81.58 ms | 0 |
+| 2 dense games, 600 steps, 84 units per game | 7.60 ms | 10.24 ms | 0 |
+| 4 dense games, 600 steps, 84 units per game | 18.46 ms | 70.20 ms | 0 |
+
+The AI run includes uncompressed view serialization. The dense run repeatedly moves 42 Runners per side with eight workers, all six Lodges and full population. That deliberately constructed case stresses collisions. It includes independent gzip compression of side-filtered views. The two-game run averaged 68.73 KB/s raw and 15.92 KB/s compressed per player. Real streams reuse compression state and include additional event data. Results exclude real phones, internet, TLS and database writes. See the JSON reports for inputs and individual results.
+
+An earlier 8-game collision test repeatedly missed the 100 ms target. The new logic limits searches around moving enemies to 48 grid cells and retains up to 2,400 cells for terrain. This trades long crowd detours for responsiveness. Under simultaneous host load, a separate four-game run still missed one step. Start at **two concurrent matches** and retest on the selected VPS. The number of active users the service can support over time is unknown.
+
+## Before public release
+
+1. On iOS Safari and Android Chrome, check small landscape screens, thumb reach, safe areas, selection while moving, zoom, audio after resume, local saves, interruption and reconnect. Verify Windows launcher behavior as well. The cloud browser could not connect to the development host. Browser layout and touch behavior remain unverified.
+2. On a provisioned host, repeat the dense load case, connect four real clients, confirm live stream flush over TLS, force network changes and measure latency, CPU, memory, event-loop delay and backup recovery. Check the service under worker restart and a nearly full disk. Rehearse a release rollback without incompatible replay rules.
+3. Build, sign and test the two native clients. Validate device heat and frame rates across repeated 10-minute games. Instrument surrender frequency, spawn win rate, naval value, counter efficiency and actual battle length. Human balance still requires player matches.
+4. Complete account recovery, server-verified purchases and refunds, Home reconciliation, account deletion and user safety workflows before accepting real payments or opening broad access. Review the working title and publish under cleared branding.
+5. New personal Google Play accounts created after 13 November 2023 require at least 12 continuously opted-in testers over 14 days before applying for production access. See [Google’s testing requirements](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en). The automated suite cannot satisfy that requirement.

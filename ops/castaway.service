@@ -1,0 +1,34 @@
+[Unit]
+Description=Castaway island game server
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+User=castaway
+WorkingDirectory=/opt/castaway/current
+StateDirectory=castaway
+StateDirectoryMode=0700
+Environment=HOST=127.0.0.1 PORT=8080 MAX_GAMES=2 CASTAWAY_DB=/var/lib/castaway/castaway.sqlite
+EnvironmentFile=-/etc/castaway.env
+ExecStart=/opt/castaway/node server.mjs
+Restart=on-failure
+RestartSec=4s
+TimeoutStopSec=30s
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=true
+LockPersonality=true
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

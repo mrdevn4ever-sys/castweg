@@ -1,0 +1,141 @@
+name: Castaway builds
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: castaway-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CAP_TELEMETRY_DISABLED: "1"
+  CASTAWAY_API: ""
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  web:
+    name: Test and package solo HTML
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Run all Node tests
+        run: node --test test/*.test.mjs
+      - name: Embed game assets
+        run: |
+          node ops/solo.mjs Castaway_Solo.html
+          test -s Castaway_Solo.html
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Castaway-Solo
+          path: Castaway_Solo.html
+          retention-days: 2
+          if-no-files-found: error
+
+  android:
+    name: Android debug APK
+    needs: web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Prepare the Android SDK
+        run: |
+          sdk="${ANDROID_HOME:?Android SDK missing on runner}"
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37" "build-tools;37.0.0"
+      - name: Create and synchronize the Android project
+        working-directory: native
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          npm run stage
+          npx --no-install cap add android
+          npx --no-install cap sync android
+          grep -Fx 'window.SOLO=true' android/app/src/main/assets/public/start.js
+      - name: Compile and verify the debug package
+        working-directory: native/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --max-workers=2 :app:assembleDebug
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify "$apk"
+          unzip -p "$apk" assets/public/start.js | grep -Fx 'window.SOLO=true'
+          cp "$apk" "$GITHUB_WORKSPACE/Castaway-debug.apk"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Castaway-Android-debug
+          path: Castaway-debug.apk
+          compression-level: 0
+          retention-days: 2
+          if-no-files-found: error
+
+  ios:
+    name: iOS Simulator app
+    needs: web
+    # Standard Apple silicon macOS image with Xcode 27.
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Create and synchronize the Swift Package Manager project
+        working-directory: native
+        run: |
+          xcodebuild -version
+          npm install --ignore-scripts --no-audit --no-fund
+          npm run stage
+          npx --no-install cap add ios --packagemanager SPM
+          npx --no-install cap sync ios
+          grep -Fx 'window.SOLO=true' ios/App/App/public/start.js
+      - name: Build an unsigned app for the iOS Simulator
+        working-directory: native
+        run: |
+          build="$RUNNER_TEMP/CastawayDerived"
+          xcodebuild -project ios/App/App.xcodeproj \
+            -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" build
+          app="$build/Build/Products/Debug-iphonesimulator/App.app"
+          test -x "$app/App"
+          grep -Fx 'window.SOLO=true' "$app/public/start.js"
+          ditto -c -k --keepParent "$app" "$GITHUB_WORKSPACE/Castaway-Simulator.zip"
+          unzip -tq "$GITHUB_WORKSPACE/Castaway-Simulator.zip"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Castaway-iOS-Simulator
+          path: Castaway-Simulator.zip
+          compression-level: 0
+          retention-days: 2
+          if-no-files-found: error

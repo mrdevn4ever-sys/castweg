@@ -1,0 +1,10 @@
+{
+  "appId": "ch.castaway.brokenbell",
+  "appName": "Castaway",
+  "webDir": "www",
+  "server": {
+    "hostname": "localhost",
+    "iosScheme": "capacitor",
+    "androidScheme": "https"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "games": 4,
+  "ticks": 600,
+  "unitsPerGame": 84,
+  "stepMs": {
+    "median": 5.37,
+    "p95": 11.89,
+    "p99": 18.46,
+    "max": 70.2
+  },
+  "stepsOver100ms": 0,
+  "rawKBsPerPlayer": 68.57,
+  "gzipKBsPerPlayer": 15.91
+}

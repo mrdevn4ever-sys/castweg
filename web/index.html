@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#09191d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Castaway • The Broken Bell</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="sigil.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="harbor">
+<canvas id="mist" aria-hidden="true"></canvas>
+<header>
+<button id="identity" data-action="profile"></button>
+<div class="spacer"></div>
+<button data-action="mute" id="mute" aria-label="Toggle audio" title="Audio"></button>
+<button data-action="guide" aria-label="Field manual" title="Field manual"></button>
+<button data-action="settings" aria-label="Settings" title="Settings"></button>
+</header>
+<div id="splash">
+<svg class="crest" aria-hidden="true" viewBox="0 0 220 74" fill="none" stroke="currentColor" stroke-width="1.25">
+<path d="M0 38h76l-8-3m-6 6 14-3M220 38h-76l8-3m6 6-14-3" opacity=".67"/>
+<path d="m84 13 12 6m40-6-12 6m-40 42 12-6m40 6-12-6M110 3l3 8-3 5-3-5zM110 71l3-8-3-5-3 5z" fill="currentColor"/>
+<circle cx="110" cy="37" r="25.5" stroke-dasharray="30 10" transform="rotate(11 110 37)"/>
+<circle cx="110" cy="37" r="21.5" opacity=".8" stroke-dasharray="1 3.22"/>
+<path d="M110 19V49M94 42h32l-7 7h-18zM106 25 96 39h10zM114 21l10 18h-10Z" fill="currentColor"/>
+<path d="M94 52q8-4 16 0t16 0m-31-31h-9M80 38l4-4 4 4-4 4zm52 0 4-4 4 4-4 4z"/>
+</svg>
+<h1 aria-label="Castaway"><svg viewBox="0 0 793 112" aria-hidden="true">
+<defs>
+<linearGradient id="ivory" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff8dc"/><stop offset=".52" stop-color="#eee6cd"/><stop offset=".57" stop-color="#ded6bf"/><stop offset="1" stop-color="#baac8d"/></linearGradient>
+<path id="keel" fill-rule="evenodd" d="M1 103 12 99 50 1h3l38 98 10 4v3H60v-3l10-4-9-24H29l-9 24 14 4v3H1Zm31-36h26L45 32Z"/>
+</defs>
+<g fill="url(#ivory)" stroke="#fff2c9" stroke-width=".55">
+<path d="M91 12 89 40h-3C80 19 73 11 56 11 36 11 25 28 25 56s11 46 31 46c19 0 27-12 34-32h3l-3 29c-10 5-22 10-37 10C22 109 3 88 3 56 3 23 26 4 56 4c15 0 27 5 35 8Z"/>
+<use href="#keel" x="97"/>
+<path d="M273 11 272 35h-3q-5-24-25-24c-10 0-18 6-18 16 0 11 11 16 26 23 18 8 27 15 27 30 0 21-16 29-37 29-12 0-26-3-35-9l-2-28h3q10 31 34 30c12 0 20-7 20-17 0-11-11-16-29-25-15-7-24-14-24-29S221 4 244 4q16 0 29 7Z"/>
+<path d="M286 5q8 2 23 2h48q15 0 23-2l1 28h-3l-10-18-25-1v84l14 5v3h-48v-3l14-5V14l-25 1-10 18h-3Z"/>
+<use href="#keel" x="367"/>
+<path d="M453 7h42v3l-10 4 21 63 17-46-6-17-10-4V7h40v3l-10 4 22 63 21-63-14-4V7h34v3l-11 4-34 96h-3l-25-68-24 68h-3l-36-96-11-4Z"/>
+<use href="#keel" x="587"/>
+<path d="M681 7h45v3l-11 4 24 43 24-43-13-4V7h38v3l-14 4-32 53v31l14 5v3h-48v-3l14-5V67l-31-53-10-4Z"/>
+</g></svg></h1>
+<div class="eyebrow"><i></i> The Broken Bell <i></i></div>
+<div class="launch"><button data-action="sail" class="major"></button><button data-action="multiplayer"></button></div>
+<div id="resumeSlot"></div>
+</div>
+<section id="caption"></section><nav id="routes" aria-label="Command"></nav>
+</main>
+<main id="battle" hidden>
+<canvas id="sea" aria-hidden="true"></canvas>
+<canvas id="field" aria-label="Island battlefield"></canvas>
+<div class="battle-head"><div id="supplies"></div><div id="score"></div><button data-action="pause" id="pause" aria-label="Battle menu"></button></div>
+<div id="tip"></div><div id="compass"></div>
+<div id="quick"></div>
+<div id="dock"><div id="squad"><canvas width="240" height="144" id="mini" aria-label="Minimap"></canvas><div id="groups"></div></div><div id="orders"></div></div>
+</main>
+<div id="overlay" hidden><section id="sheet" role="dialog" aria-modal="true" aria-labelledby="panel-title"><div class="panel-head"><div><div id="kicker"></div><h2 id="panel-title"></h2></div><button data-action="close" aria-label="Close" id="close"></button></div><div id="content"></div></section></div>
+<div id="notice" hidden role="status"></div>
+<script src="sim.js"></script>
+<script src="art.js"></script>
+<script src="home.js"></script>
+<script src="atmosphere.js"></script>
+<script src="scene.js"></script>
+<script src="structures.js"></script>
+<script src="actors.js"></script>
+<script src="island.js"></script>
+<script src="overlay.js"></script>
+<script src="app.js"></script>
+</body></html>

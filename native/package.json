@@ -1,0 +1,17 @@
+{
+  "name": "castaway-broken-bell",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "stage": "node stage.mjs",
+    "sync": "node stage.mjs && cap sync"
+  },
+  "dependencies": {
+    "@capacitor/core": "9.2.1",
+    "@capacitor/android": "9.2.1",
+    "@capacitor/ios": "9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}

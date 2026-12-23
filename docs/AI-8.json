@@ -1,0 +1,15 @@
+{
+  "games": 8,
+  "ticks": 5400,
+  "maxUnits": 13,
+  "ends": 8,
+  "stepMs": {
+    "median": 1.01,
+    "p95": 3.46,
+    "p99": 8.49,
+    "max": 81.58
+  },
+  "stepsOver100ms": 0,
+  "meanSnapshotBytes": 2405,
+  "perPlayerKbps": 96.2
+}
