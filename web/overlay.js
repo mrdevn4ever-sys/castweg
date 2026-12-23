@@ -58,7 +58,7 @@ function draw(ctx,b,side,C,units,now,{selected,build,marker,low,tips}){
    }
    ctx.globalAlpha=1
   }
-  if(u.focus&&u.cd>0&&!low){
+  if(u.focus&&u.cd>0&&!low&&!units.impacts?.length){
    const target=b.buildings.find(v=>v.id===u.focus)||units.find(v=>v.id===u.focus)
    if(target&&u.cd>=(Sim.units[u.k]?.interval||1)*10-1)glow(loc(target,.78),Math.max(10,zoom*.73),'#ffbb66')
   }
@@ -70,6 +70,27 @@ function draw(ctx,b,side,C,units,now,{selected,build,marker,low,tips}){
    if(u.left){ctx.fillStyle=gold;ctx.fillRect(x,y+4,w*(1-u.left/u.total),2)}
    if(u.s===1-side){ctx.fillStyle=rust;ctx.beginPath();ctx.moveTo(top.x-4,y-9);ctx.lineTo(top.x+4,y-9);ctx.lineTo(top.x,y-4);ctx.fill()}
   }
+ }
+ // Losses use authoritative, post-armor damage. Combine crowded hits by target.
+ if(!low&&zoom>=18){
+  const recent=new Map()
+  for(const hit of units.impacts||[]){
+   const elapsed=(now-hit.at)/710
+   if(elapsed<0||elapsed>=1)continue
+   const n=recent.get(hit.id)?.amount||0
+   recent.set(hit.id,{...hit,elapsed,amount:n+hit.amount})
+  }
+  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=2.6
+  for(const hit of recent.values()){
+   const p=loc(hit,(Sim.buildings[hit.k]?3.83:2.26)+hit.elapsed*.89)
+   if(p.x<0||p.x>W||p.y<0||p.y>H)continue
+   ctx.globalAlpha=Math.min(1,3*(1-hit.elapsed))
+   ctx.fillStyle=hit.s===side?'#ffa98d':'#ffe4b5';ctx.strokeStyle='#170e0adb'
+   ctx.font='700 '+(hit.amount>=35?16:12)+'px Sea, sans-serif'
+   const value='−'+Math.ceil(hit.amount)
+   ctx.strokeText(value,p.x,p.y);ctx.fillText(value,p.x,p.y)
+  }
+  ctx.restore()
  }
  if(build)for(const pad of Sim.pads(side)){
   if(pad.dock!==(build==='Dock')||b.buildings.some(e=>e.x===pad.x&&e.y===pad.y))continue

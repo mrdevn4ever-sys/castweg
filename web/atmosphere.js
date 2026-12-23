@@ -230,6 +230,227 @@ function draw(now){
 }
 
 // SOUND ---------------------------------------------------------------------
+// Combat voices are rendered from the same physical layers on the phone and
+// in ops/score.mjs. Durations, mix, minimum gap and pitch spread per gesture.
+const voices={
+  steel:[1.23,.61,.079,.125],shield:[.735,.65,.086,.105],flesh:[.49,.54,.074,.15],
+  swish:[.308,.35,.093,.14],bow:[.59,.55,.093,.122],arrow:[.407,.37,.09,.166],
+  cannon:[2.61,.99,.26,.084],ram:[1.349,.83,.18,.085],timber:[.796,.64,.113,.14],
+  collapse:[2.926,.884,.61,.047],fire:[1.642,.29,.7,.113],splash:[1.36,.5,.18,.108],
+  waves:[3.008,.34,.78,.119],step:[.435,.304,.103,.142],march:[1.209,.39,.581,.06],
+  horn:[2.37,.475,.85,.056]
+}
+function combatSample(name,rate=24000,version=0) {
+  if(!Object.hasOwn(voices,name))throw Error('Unknown combat voice')
+  const [length,gain,gap,spread]=voices[name]
+  const rnd=generator(253876+Object.keys(voices).indexOf(name)*997+version*192041)
+  const near=()=>rnd()*2-1
+  const y=new Float32Array(Math.ceil(length*rate)),N=y.length
+  const start=t=>Math.round(t*rate)
+  // Adjacent resonances beat against one another. Recurrence keeps short
+  // clangs cheap to build without a runtime graph of per-mode oscillators.
+  function mode(at,hz,life,amp,phase=0){
+    const k=start(at),end=min(N,k+Math.ceil(rate*life*7)),step=TAU*hz/rate
+    const r=exp(-1/(life*rate)),c=r*cos(step),s=r*sin(step)
+    let a=amp*sin(phase),b=amp*cos(phase)
+    for(let i=k;i<end;i++){
+      y[i]+=a
+      const next=a*c+b*s
+      b=b*c-a*s;a=next
+    }
+  }
+  // Transient resonances lose tension right after a hard strike.
+  function fall(at,hz,endHz,drop,life,amp){
+    let phase=0,speed=(hz-endHz)*TAU/rate
+    const k=start(at),end=min(N,k+Math.ceil(rate*life*6))
+    const step=endHz*TAU/rate,bend=exp(-1/(rate*drop)),damp=exp(-1/(rate*life))
+    for(let i=k;i<end;i++){
+      phase+=step+speed
+      y[i]+=amp*sin(phase)
+      speed*=bend;amp*=damp
+    }
+  }
+  // Independent narrow and wide noise bursts simulate friction and debris.
+  function dust(at,attack,life,lo,hi,amp){
+    const p=1-exp(-TAU*lo/rate),q=1-exp(-TAU*hi/rate)
+    const size=amp/Math.sqrt(q/(2-q)),peak=start(at+attack)
+    const k=start(at),end=min(N,peak+Math.ceil(life*rate*6)),damp=exp(-1/(rate*life))
+    let a=0,b=0,v=1
+    for(let i=k;i<end;i++){
+      a+=(near()-a)*q
+      b+=(a-b)*p
+      if(i>=peak)v*=damp
+      y[i]+=size*(a-b)*(i<peak?(i-k)/(peak-k):v)
+    }
+  }
+  function blade(at,tone,level){
+    const ratio=tone*(1+.018*near())
+    for(const [f,w,d] of [[483,.091,.09],[767,.16,.22],[1397,.18,.156],
+      [2208,.118,.227],[2859,.146,.135],[3794,.125,.097],[5120,.053,.062],[7238,.066,.036]]){
+      mode(at,ratio*f,d,level*w,rnd()*PI)
+      mode(at+.002,ratio*(f+7+8*rnd()),d*.78,level*w*.54,rnd()*PI)
+    }
+  }
+  function crack(at,amp,ratio){
+    dust(at,.00045,.009,510,7340,.551*amp)
+    dust(at,.001,.032,109,1510,.46*amp)
+    for(const f of [167,312,547,1168])mode(at,f*ratio,.014+.028*rnd(),.18*amp)
+    for(let i=0;i<6;i++)dust(at+.003+rnd()*.057,.0004,.004,177,4100,amp*(.08+.23*rnd()))
+  }
+  function boot(at,power){
+    fall(at,194,73+17*rnd(),.011,.042,power*.55)
+    dust(at,.002,.039,41,412,power*.676)
+    dust(at+.03,.018,.046,425,3512,power*.159)
+    for(let j=0;j<14;j++){
+      const a=at+.004+rnd()*.147
+      dust(a,.0006,.0047,574,6874,power*rnd()*.173)
+      if(j%5===0)mode(a,1136+rnd()*1624,.014,power*.041)
+    }
+    blade(at+.048,.832+.26*rnd(),power*.159)
+  }
+  switch(name){
+    case 'steel':
+      dust(0,.001,.018,637,10290,.821)
+      dust(.014,.015,.06,1211,5518,.194)
+      fall(.002,384,97,.009,.058,.345)
+      blade(.001,1,1.17);blade(.014,1.228,.481)
+      // The sharpened edges catch and release a second time.
+      dust(.074,.001,.013,1235,7640,.327)
+      blade(.074,.89,.249)
+      break
+    case 'shield':
+      crack(.004,.76,.799)
+      fall(0,352,109,.014,.072,.68)
+      mode(.007,231,.093,.236);mode(.003,383,.071,.174)
+      blade(.002,.726,.53)
+      for(let i=0;i<3;i++)dust(.061+.037*i,.001,.02,330,3896,.129/(i+1))
+      break
+    case 'flesh':
+      fall(0,246,72,.008,.053,.652)
+      fall(.014,227,98,.013,.03,.331)
+      dust(.001,.001,.023,167,2630,.855)
+      dust(.011,.019,.062,32,817,.384)
+      for(let i=0;i<7;i++)dust(.01+rnd()*.066,.0005,.003,129,2233,.262)
+      break
+    case 'swish':
+      dust(0,.059,.039,132,1475,.522)
+      dust(.026,.061,.049,768,5323,.34)
+      dust(.082,.022,.036,86,496,.359)
+      break
+    case 'bow':
+      dust(0,.001,.013,740,8176,.534)
+      dust(.014,.009,.036,240,2630,.32)
+      for(let i=1;i<=8;i++)fall(.001,257*i,188*i,.017,.061/(i**.19),.339/i)
+      mode(.013,143,.058,.376);mode(.023,614,.033,.185)
+      dust(.046,.001,.024,123,3744,.134)
+      break
+    case 'arrow':{
+      let phase=0
+      for(let i=0;i<N;i++){
+        const t=i/N-.39,env=1/(1+t*t*113)
+        phase+=TAU/rate*(1379-627*Math.tanh(t*15)+83*near())
+        y[i]+=.147*(sin(phase)+.28*sin(phase*2.333))*env
+      }
+      dust(.028,.124,.043,677,6410,.408)
+      dust(.091,.07,.049,94,2033,.519)
+      dust(.139,.02,.022,966,8356,.236)
+      break
+    }
+    case 'cannon':
+      // Muzzle crack, pressure front, deck resonance and a much later cliff return.
+      dust(0,.00044,.019,786,9930,.84)
+      dust(.002,.001,.066,69,2295,.966)
+      fall(.004,202,42,.018,.223,1.44)
+      fall(.021,157,66,.043,.172,.38)
+      dust(.009,.015,.351,29,173,.733)
+      dust(.042,.065,.286,54,521,.531)
+      dust(.234,.04,.447,38,242,.248)
+      for(const [at,a] of [[.244,.28],[.468,.198],[.784,.106]]){
+        dust(at,.004,.088,73,776,a);dust(at,.032,.24,28,246,a*.74)
+      }
+      break
+    case 'timber':case 'ram':{
+      const siege=name==='ram'
+      fall(.002,247,siege?54:109,.022,siege?.162:.084,siege?.941:.459)
+      crack(.001,.997,siege?.647:.989)
+      crack(.069,.328,.788)
+      dust(.027,.005,siege?.188:.078,37,316,.49)
+      for(let i=0;i<(siege?19:5);i++)crack(.083+.331*rnd()**2,.053+.094*rnd(),.5+1.7*rnd())
+      if(siege)blade(.12,.451,.238)
+      break
+    }
+    case 'collapse':
+      crack(0,1.122,.928)
+      dust(0,.077,.62,34,187,.884)
+      dust(.061,.177,.501,152,1412,.388)
+      dust(.117,.388,.376,465,4104,.148)
+      for(const [t,a] of [[.037,.9],[.19,.44],[.41,.78],[.792,.613],[1.06,.348],[1.393,.115]]){
+        fall(t,155,46,.031,.169,a);crack(t,a,.5+rnd())
+      }
+      for(let j=0;j<65;j++){
+        const t=.083+rnd()**1.42*2.074,f=116+rnd()**1.6*1950,v=.42*exp(-t*1.14)*rnd()
+        dust(t,.001,.019,126,3086,v)
+        mode(t,f,.027,v*.563)
+        mode(t,f*1.89,.021,v*.236)
+      }
+      break
+    case 'splash':case 'waves':{
+      const close=name==='splash',fallTime=close?.268:.738
+      if(close)fall(.002,243,84,.032,.079,.505)
+      dust(0,close?.018:.447,fallTime,38,487,.573)
+      dust(.022,close?.083:.632,fallTime*.8,475,4844,.303)
+      dust(.164,close?.067:.743,fallTime*.77,1953,9277,.117)
+      for(let i=0;i<(close?75:147);i++){
+        const t=rnd()**1.54*(close?.978:2.626),f=328+rnd()**1.78*2448
+        const a=(close?.189:.094)*rnd()*(close?1-.69*t:min(1,t*2))
+        fall(t,.719*f,f,.014,.016,a)
+        dust(t,.003,.011,554,3387,a*.681)
+      }
+      break
+    }
+    case 'fire':
+      dust(0,.063,.803,126,923,.184)
+      for(let j=0;j<47;j++){
+        const t=.012+rnd()*1.47,f=467+rnd()*1517
+        dust(t,.00048,.003+rnd()*.015,414,9279,rnd()**2*.643)
+        mode(t,f,.004,rnd()*.201)
+      }
+      break
+    case 'step':boot(0,1);break
+    case 'march':
+      for(let j=0;j<4;j++){
+        const at=j*.249
+        boot(at,j%2?.66:1);boot(at+.033+.053*rnd(),.41)
+      }
+      break
+    case 'horn':
+      for(let i=0;i<N;i++){
+        const t=i/rate
+        const phase=TAU*98*t-.87*(1-exp(-24*t))+.093*sin(t*24)+.238*sin(t*4.7)
+        const tone=.56*sin(phase)+.325*sin(2*phase)+.221*sin(3*phase+.72)
+          +.165*sin(4*phase+.23)+.109*sin(5*phase+.71)+.065*sin(7*phase)
+        y[i]+=tone*(1-exp(-11*t))*min(1,(length-t)*.734)**2*(.902+.065*sin(t*9))
+      }
+      dust(.003,.112,.356,152,1450,.093)
+      break
+  }
+  // Dark, short outdoor reflections and a soft knee on the sharpest peaks.
+  // The first and last samples always land at zero.
+  const room=name==='cannon'||name==='collapse'||name==='horn'
+  for(const [delay,amp] of [[.021,.115],[.049,-.087],[.096,.049],[.151,.044]]){
+    const d=start(delay*(room?1.7:1))
+    let l=0
+    for(let i=d;i<N;i++){l+=(y[i-d]-l)*.49;y[i]+=l*amp}
+  }
+  let dc=0
+  const dcRate=1-exp(-TAU*28/rate)
+  for(let i=0;i<N;i++){
+    dc+=dcRate*(y[i]-dc)
+    y[i]=Math.tanh(1.39*(y[i]-dc))*min(1,i/(rate*.00055),(N-i-1)/(rate*.028))
+  }
+  return {pcm:y,rate,gain,gap,spread}
+}
+
 // Compute small reusable mono samples once. Bell modes have independent,
 // inharmonic decay, while the string's paired fundamentals beat slightly apart.
 const RATE=22050, beat=60/72
@@ -303,6 +524,26 @@ function engine(ctx) {
   const fx=bus(master),bed=bus(master),music=bus(master)
   const bank=instruments(ctx), clocks=new Map()
   const drift=generator(240123)
+  // Stagger the breakers across the stereo field. They are folded directly
+  // into the existing ambience loop so the live mix has no extra loop nodes.
+  for(let ch=0;ch<2;ch++){
+    const track=bank.surf.getChannelData(ch)
+    const layer=combatSample('waves',11025,ch).pcm
+    for(const at of [.234+ch*.23,5.748-ch*.37]){
+      const offset=Math.round(at*11025)
+      for(let i=0;i<layer.length;i++)track[offset+i]+=.257*layer[i]
+    }
+  }
+  function prepare(type){
+    const key='fx-'+type
+    if(!bank[key]){
+      const {pcm,rate}=combatSample(type)
+      const buffer=ctx.createBuffer(1,pcm.length,rate)
+      buffer.getChannelData(0).set(pcm)
+      bank[key]=buffer
+    }
+    return key
+  }
   // Sources are one-shot by Web Audio design. Their buffers and output strips
   // are pooled. A flurry of taps cannot allocate an unlimited graph.
   function pool(n,parent){
@@ -342,7 +583,13 @@ function engine(ctx) {
     a.linearRampToValueAtTime(amount,at+Math.min(fade,dur*.2))
     a.setValueAtTime(amount,end-Math.min(dur*.55,.73))
     a.linearRampToValueAtTime(0,end)
-    if(strip.pan)strip.pan.pan.setValueAtTime(bound(pan,-1,1),at)
+    if(strip.pan){
+      const position=strip.pan.pan
+      position.cancelScheduledValues(now)
+      const arrow=name==='fx-arrow'
+      position.setValueAtTime(bound(arrow?-pan:pan,-1,1),at)
+      if(arrow)position.linearRampToValueAtTime(pan,at+dur*.78)
+    }
     strip.source=source;strip.until=end
     source.connect(strip.level)
     source.onended=()=>{source.disconnect();if(strip.source===source)strip.source=null}
@@ -366,13 +613,28 @@ function engine(ctx) {
     p.setTargetAtTime(target,now+hold,recover)
   }
   let musicLevel=0,bedLevel=0,mode='',muted=true,clockNode=null,bar=0
-  function cue(type) {
+  function cue(type,pan,amount=1) {
     if(!state.sound || scene()==='hidden'||muted)return
+    if(!Number.isFinite(amount)||amount<=0)return
     const now=ctx.currentTime
-    const minGap=({click:.045,select:.08,order:.095,chop:.16,impact:.21,capture:.6,warning:.72,train:.3,build:.22})[type]||.15
+    const voice=Object.hasOwn(voices,type)&&voices[type]
+    const minGap=voice?voice[2]:({click:.045,select:.08,order:.095,chop:.16,impact:.21,capture:.6,warning:.72,train:.3,build:.22})[type]||.15
     if(now-(clocks.get(type)??-5)<minGap)return
     clocks.set(type,now)
     const wobble=.96+drift()*.08,p=(drift()-.5)*.38
+    if(voice){
+      // Render on first use and cache. A new hit varies playback speed, while
+      // using one pooled voice even for a multi-layer collapse.
+      const key=prepare(type)
+      const major=['collapse','ram','cannon'].includes(type)
+      if(major)duck(music,musicLevel,.41,.32)
+      const side=Number.isFinite(pan)?bound(pan,-1,1):p
+      play(effects,key,1+(drift()*2-1)*voice[3],voice[1]*min(amount,1.5),0,Infinity,side,.0006,major)
+      if(type==='bow'&&!state.low){
+        play(effects,prepare('arrow'),1.08+drift()*.25,.304*min(amount,1.5),.042,.331,-side*.78,.004)
+      }
+      return
+    }
     const hit=(name,rate,gain,delay=0,dur=Infinity,pos=p,attack=.002)=>{
       const high=['warning','bell','win','loss','capture'].includes(type)
       play(effects,name,rate,gain,delay,dur,pos,attack,high)
@@ -567,7 +829,7 @@ function configure(options={}){
   if(state.low||scene()!=='menu')clear()
   audio?.sync()
 }
-function cue(type){audio?.cue(type)}
+function cue(type,pan,gain){audio?.cue(type,pan,gain)}
 function lifecycle(){
   if(scene()==='hidden')clear()
   audio?.sync()
@@ -576,5 +838,5 @@ doc?.addEventListener?.('visibilitychange',lifecycle)
 host.addEventListener?.('pagehide',()=>{away=true;lifecycle()})
 host.addEventListener?.('pageshow',()=>{away=false;lifecycle()})
 reduced?.addEventListener?.('change',clear)
-host.Coast=Object.freeze({mount,draw,unlock,cue,configure})
+host.Coast=Object.freeze({mount,draw,unlock,cue,configure,instruments,combatSample})
 })()

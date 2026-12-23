@@ -2,6 +2,8 @@
  * Repeatable offscreen artwork and shader checks, Linux Mesa + Python 3.
  * node ops/preview.mjs ./previews [--only=battle] [--width=1600]
  * node ops/preview.mjs --reel=../Castaway_Reel.mp4 [--width=960]
+ * node ops/preview.mjs --combat=../film.mp4 [--score=../combat.json]
+ * node ops/preview.mjs ./previews --only=clash [--at=2.6]
  * --camera=x,z,worldWidth,yaw,pitch in tiles/radians overrides a preset.
  * Scenes harbor and battle are posed design examples. Landing uses an actual
  * opening snapshot, including west-player fog. No HUD or grading is composited.
@@ -21,16 +23,18 @@ import '../web/scene.js'
 import '../web/home.js'
 import '../web/port.js'
 import '../web/farm.js'
+import {combatShots,combatShot,combatSeconds,combatScore} from './combat.mjs'
 const G=globalThis.World3D
 const args=process.argv.slice(2)
 const option=k=>args.find(x=>x.startsWith('--'+k+'='))?.slice(k.length+3)
 const dest=resolve(args.find(v=>!v.startsWith('--'))||'previews')
-const reel=option('reel')
-const width=Number(option('width')||(reel?960:1600)),height=Math.round(width*9/16)
+const combat=option('combat')
+const reel=combat||option('reel')
+const width=Number(option('width')||(combat?1280:reel?960:1600)),height=Math.round(width*9/16)
 if(!Number.isInteger(width)||width<320||width>4096)throw Error('Width must be between 320 and 4096.')
 const runner=fileURLToPath(new URL('./preview_gl.py',import.meta.url))
 const camera=option('camera')?.split(',').map(Number)
-if(camera&&(camera.length!==5||camera.some(v=>!Number.isFinite(v))||camera[2]<=0))throw Error('Use --camera=x,z,worldWidth,yaw,pitch')
+if(camera&&(![5,6].includes(camera.length)||camera.some(v=>!Number.isFinite(v))||camera[2]<=0))throw Error('Use --camera=x,z,worldWidth,yaw,pitch')
 const presets={
  fields:{cam:[18.8,14.3,27,.57,.8],now:16420,full:true},
  village:{cam:[14.5,17.8,39,.47,.76],now:15600,full:true},
@@ -41,7 +45,10 @@ const presets={
  landing:{cam:[8.2,15.4,22,-.49,.735],now:3200,full:false}
 }
 const only=option('only')
+const shot=combatShots.find(s=>s.name===only)
+if(shot)presets[only]={full:true}
 if(only&&!Object.hasOwn(presets,only))throw Error('Unknown camera preset.')
+if(option('score'))writeFileSync(resolve(option('score')),JSON.stringify(combatScore(),null,2)+'\n')
 if(!reel)mkdirSync(dest,{recursive:true})
 function snapshot(name){
  if(['camp','village','night','fields'].includes(name)){
@@ -117,8 +124,11 @@ function encode(model){
 function frame(b,now,motion,cam,frames,full=true){
  const [x,y,span,yaw,pitch]=cam
  const C=G.camera({x,y,z:width/span,yaw,pitch},width,height)
- const dynamic=encode(G.scene(b,side,now,low,motion).g)
- const meta={dynamicBytes:dynamic.length,vp:Array.from(G.matrix(C)),
+ if(cam[5]!=null)C.p[1]=cam[5]
+ motion.zoom=C.zoom;motion.view=C
+ const {g,solid}=G.scene(b,side,now,low,motion)
+ const dynamic=encode(g)
+ const meta={solid,dynamicBytes:dynamic.length,vp:Array.from(G.matrix(C)),
   uniforms:{...G.uniforms(b,now,low),eye:C.eye,center:C.p,sun:G.sun,
    view:[width,height],shadowPixel:1/shadow,shadows:0,sight:1}}
  const json=()=>Buffer.from(JSON.stringify(meta)+'\n')
@@ -129,6 +139,18 @@ function frame(b,now,motion,cam,frames,full=true){
   vert:G.vert,frag:G.frag,depth:G.depth,lightVP:Array.from(G.matrix(G.light)),frames})
  console.log(width+'×'+height,meshes.map(m=>m.length/84).join(' + '),'triangles')
  return Buffer.concat([json(),...meshes,G.fieldTexture(b,side,full)])
+}
+function* combatFilm(){
+ const fps=24
+ let count=0
+ for(const item of combatShots){
+  const advance=combatShot(item)
+  for(let i=0;i<item.duration*fps;i++){
+   const {b,now,motion,cam}=advance(i/fps)
+   if(i%fps===0)console.log(item.name,i/fps+' s')
+   yield frame(b,now,motion,cam,count++===0?combatSeconds*fps:0)
+  }
+ }
 }
 function* film(){
  // Two continuous orbits with a cut between the staged formations. The same
@@ -171,7 +193,7 @@ async function video(){
   '-framerate','24','-i','-','-vf','vflip','-an','-c:v','libx264','-preset','medium','-crf','15','-pix_fmt','yuv420p','-movflags','+faststart',reel],
   {stdio:['pipe','ignore','inherit']})
  try{
-  const [[renderCode],[encoderCode]]=await Promise.all([once(rt,'close'),once(ff,'close'),pipeline(rt.stdout,ff.stdin),pipeline(film(),rt.stdin)])
+  const [[renderCode],[encoderCode]]=await Promise.all([once(rt,'close'),once(ff,'close'),pipeline(rt.stdout,ff.stdin),pipeline(combat?combatFilm():film(),rt.stdin)])
   if(renderCode!==0||encoderCode!==0)throw Error('Video render failed')
   console.log('Video saved',reel)
  }finally{
@@ -182,9 +204,10 @@ async function video(){
 if(reel)await video()
 else for(const [name,preset] of Object.entries(presets)){
  if(only&&name!==only)continue
- const b=snapshot(name),now=preset.now
- const motion=new G.Motion()
- if(preset.full){
+ const at=Number(option('at')??shot?.still)
+ if(shot&&!(at>=0&&at<shot.duration))throw Error('Time outside shot duration.')
+ const {b,now,motion,cam}=shot?combatShot(shot)(at):{b:snapshot(name),now:preset.now,motion:new G.Motion(),cam:preset.cam}
+ if(preset.full&&!shot){
   // Prime the live interpolator for the runner's stride.
   const prior={...b,t:b.t-1,units:b.units.map(u=>{
    if(u.k!=='Runner')return u
@@ -193,7 +216,7 @@ else for(const [name,preset] of Object.entries(presets)){
   motion.resolve(prior,side,now-200,low)
   motion.resolve(b,side,now-100,low)
  }
- const input=frame(b,now,motion,camera||preset.cam,1,preset.full)
+ const input=frame(b,now,motion,camera||cam,1,preset.full)
  const p=spawnSync(process.env.PYTHON||'python3',[runner],{input,maxBuffer:width*height*4+1024*1024,timeout:90000})
  if(p.error)throw p.error
  if(p.status!==0)throw Error('GLES renderer failed '+(p.signal||p.status)+'\n'+p.stderr)

@@ -2,7 +2,7 @@
 @font-face{font-family:Sea;src:url(bold.ttf);font-weight:700}
 @font-face{font-family:Beacon;src:url(display.ttf)}
 @font-face{font-family:Grid;src:url(mono.ttf)}
-:root{color-scheme:dark;--text:#f5efe0;--soft:#b4c6c4;--gold:#efc181;--mine:#9cddd2;--rust:#f09272;--edge:#9fbbb431;--panel:#13272d;--x:max(15px,env(safe-area-inset-left),env(safe-area-inset-right));--y:max(8px,env(safe-area-inset-top));--bot:max(10px,env(safe-area-inset-bottom));font-family:Sea,system-ui;color:var(--text);background:#0c1c21}
+:root{--wreck:url(wreck.png);color-scheme:dark;--text:#f5efe0;--soft:#b4c6c4;--gold:#efc181;--mine:#9cddd2;--rust:#f09272;--edge:#9fbbb431;--panel:#13272d;--x:max(15px,env(safe-area-inset-left),env(safe-area-inset-right));--y:max(8px,env(safe-area-inset-top));--bot:max(10px,env(safe-area-inset-bottom));font-family:Sea,system-ui;color:var(--text);background:#0c1c21}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;scrollbar-width:thin;scrollbar-color:#64847d #13262b}
 [hidden]{display:none!important}body,html{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none}body{user-select:none;-webkit-user-select:none}main{position:fixed;inset:0}
 button,input,select{font:700 14px Sea,system-ui;min-height:48px;border-radius:6px;color:inherit;background:#233c42;border:1px solid var(--edge);padding:0 15px;flex-shrink:0}
@@ -13,7 +13,7 @@ button:active{transform:scale(.97)}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}button:disabled{opacity:.48;cursor:default;transform:none}button.major{background:linear-gradient(180deg,#f5cf90,#da9d57);border:1px solid #ffd99e;color:#24231c;font-weight:700;box-shadow:inset 0 0 0 3px #7e512533,0 6px 22px #0003}button.major:hover{background:#ffd698}button.on{color:var(--gold);border-color:var(--gold);background:#3d392b}button.danger{color:#f9b398;border-color:#df8f764a}
 svg.icon{height:21px;width:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 .spacer{flex:1}h1,h2,h3,p{margin:0}small,.muted{color:var(--soft)}b{font-weight:700}em{color:var(--gold);font-style:normal}.mine{color:var(--mine)}.enemy{color:var(--rust)}.label,#kicker,.eyebrow,.numeral{font:11px Grid,monospace;letter-spacing:1.65px;text-transform:uppercase;color:var(--gold)}.numeral{letter-spacing:0;color:inherit}
-#harbor{isolation:isolate;background:#101f26 url(wreck.png) center center/cover no-repeat;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;overflow:hidden}
+#harbor{isolation:isolate;background:#101f26 var(--wreck) center center/cover no-repeat;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;overflow:hidden}
 #harbor:before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,#07151cf5 0%,#0b1b20bc 27%,#09172227 63%,#0916260d),linear-gradient(0deg,#08191eef,#0b1a2120 27%,#0c1e2512 74%,#0a161dab)}
 header{width:100%;display:flex;padding:calc(var(--y) + 7px) calc(var(--x) + 1.5vw);gap:9px;align-items:center}
 header button,#pause,#close{width:48px;height:48px;background:#101f26c2;border-color:#f1e4ce37;border-radius:50%}
@@ -173,3 +173,12 @@ body.low *{transition:none!important;animation:none!important}
  #battle #tourHead button{font-size:12px;padding:5px 7px}
  #tourHead{gap:2px}
 }
+
+.recovery{display:block;width:100%;font:14px Grid,monospace;-webkit-user-select:all;user-select:all}
+.homecoming{background:linear-gradient(90deg,#0a1a23f7,transparent),var(--wreck) 55% 53% / cover;border-radius:8px;display:grid;align-content:center;min-height:132px;padding:22px 25px;gap:3px;border:1px solid var(--edge);animation:landfall 1.6s ease-out}
+.homecoming strong{font:36px Beacon;color:#fff2d3}
+.homecoming span{font:12px Grid;color:var(--gold)}
+.homecoming svg{color:var(--gold)}
+@keyframes landfall{from{background-position:0% 0%,45% 46%;filter:brightness(.45)}to{background-position:0% 0%,55% 53%;filter:brightness(1)}}
+@media(prefers-reduced-motion:reduce){.homecoming{animation:none}}
+@media(max-width:450px){#battle #tourViews{gap:3px}#battle #tourViews button{font-size:12px;padding:3px;min-width:17vw}}

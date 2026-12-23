@@ -193,7 +193,7 @@ function props(g,b,t,low){
  for(let j=0;j<2;j++){
   const f=t*.57+j*PI,x=12.45+j*2+.44*sin(f),z=21-j*.35+1.21*cos(f)
   at(x,z,Math.atan2(1.21*sin(f),.44*cos(f)),.74)
-  Actors3D.unit(g,{k:'Worker',id:81+j,s:0},t+j,true,false,low);g.pop()
+  Actors3D.unit(g,{k:'Worker',id:81+j,s:0,age:b.p[0].age},t+j,true,false,low);g.pop()
  }
  if(has(0)){net(10.46,25.71);smoke(9.32,land(10,24)+2.05,23.64)}
  if(has(1))path(7,17.26,36)

@@ -221,45 +221,6 @@ function fields(g,map=0,low=false){
  }
  g.material=saved
 }
-function farmer(g,i,t,walking,low){
- const swing=sin(t*4.09+i*2.21),step=walking?sin(t*9.42):0
- const bend=walking?.092:.487+.411*swing
- const skin=['#bd8058','#965b42','#d19b71','#a5704e'][i%4]
- const coat=['#4c7370','#926046','#66774c','#49676a'][i%4]
- const hip=.717-.102*bend+.037*abs(step)
- for(const d of [-1,1]){
-  const z=d*.114,knee=[.122+.082*bend+d*.118*step,.38,z]
-  const foot=[d*(.097+step*.208),.097+.092*max(0,d*cos(t*9.42))*(walking?1:0),z]
-  g.beam([0,hip,z],knee,.091,'#514837',4)
-  g.beam(knee,foot,.074,dark,4)
-  g.box(foot[0]+.031,foot[1]-.03,z,.253,.128,.15,timber)
- }
- g.push(0,hip,0,0,1,0,-bend)
- g.tube(0,.222,0,.156,.226,.519,coat,6)
- g.tube(0,.062,0,.178,.177,.071,dark,6)
- g.tube(0,.591,0,.117,.144,.251,skin,6)
- g.tube(0,.689,0,.296,.269,.049,'#c79542',8)
- g.tube(0,.778,0,.18,.128,.147,'#e1b966',8)
- g.tube(0,.731,0,.181,.175,.036,timber,8)
- for(const d of [-1,1]){
-  const elbow=[.115+.072*d*step,.159,d*.278]
-  const hand=[.391+.069*d*swing,walking?.156:-.017+.069*swing,d*.14]
-  g.beam([0,.424,d*.188],elbow,.075,canvas,4)
-  g.beam(elbow,hand,.054,skin,4)
-  if(d>0&&!walking){
-   const pt=[.646,.013,.195]
-   g.beam(hand,pt,.034,oak,4)
-   g.tri(pt,[.691,.042,-.132],[.742,.028,.094],'#c0c4ba')
-   g.tri([.691,.042,-.132],[.479,.079,-.197],[.593,.064,-.102],'#d1d4c5')
-  }
- }
- if(walking){
-  g.tube(.446,.031,0,.183,.262,.312,light,7)
-  g.tube(.446,.176,0,.264,.266,.035,timber,7)
-  g.ball(.446,.193,0,.25,.09,.225,honey,6,2)
- }
- g.pop()
-}
 function crew(g,b,side,t,low=false){
  const map=b.map||0
  for(let s=0;s<2;s++){
@@ -279,7 +240,7 @@ function crew(g,b,side,t,low=false){
   let yaw=running?Math.atan2(-.1,cos(time*.72+i*.54)):i===0||i===4?1.498:-1.501
   const x=mx(s,u)
   g.push(x,land(x,z,map)+.013,z,s?PI-yaw:yaw,.849)
-  farmer(g,i,time,running,low)
+  Actors3D.unit(g,{id:1120+i,k:'Worker',s:0,farm:true,carry:running,age:b.p?.[s]?.age??0},time,running,false,low)
   g.pop()
  }
 }

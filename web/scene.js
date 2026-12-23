@@ -26,7 +26,7 @@ function circle(sides){
 }
 class Mesh{
  constructor(capacity=2048){this.buf=new Float32Array(capacity*21);this.stack=[];this.reset()}
- reset(){this.used=0;this.m=identity;this.stack.length=0;this.material=0}
+ reset(){this.used=0;this.m=identity;this.stack.length=0;this.material=0;this.smooth=false}
  data(){return this.buf.subarray(0,this.used)}
  append(worldVertices){
   const end=this.used+worldVertices.length
@@ -52,7 +52,7 @@ class Mesh{
   if(i+7>b.length){const bigger=new Float32Array(2*b.length);bigger.set(b);b=this.buf=bigger}
   const x=p[0],y=p[1],z=p[2]
   b[i++]=m[0]*x+m[1]*y+m[2]*z+m[3];b[i++]=m[4]*x+m[5]*y+m[6]*z+m[7];b[i++]=m[8]*x+m[9]*y+m[10]*z+m[11]
-  b[i++]=c[0];b[i++]=c[1];b[i++]=c[2];b[i++]=c[3]||this.material;this.used=i
+  b[i++]=c[0];b[i++]=c[1];b[i++]=c[2];b[i++]=c[3]||(this.smooth?7:this.material);this.used=i
  }
  tri(a,b,d,s){const c=pigment(s);this.vertex(a,c);this.vertex(b,c);this.vertex(d,c)}
  quad(a,b,c,d,s){this.tri(a,b,c,s);this.tri(a,c,d,s)}
@@ -87,7 +87,7 @@ class Mesh{
    const q=(j/rings-.5)*Math.PI,h=y+sin(q)*ry,l=cos(q)
    const row=circle(sides).map(([a,b])=>[x+a*l*rx,h,z+b*l*rz])
    if(prev)for(let k=0;k<sides;k++){
-    if(j!==1)this.tri(prev[k],prev[k+1],row[k+1],s)
+    if(j!==1)this.tri(prev[k],row[k+1],prev[k+1],s)
     if(j!==rings)this.tri(row[k],row[k+1],prev[k],s)
    }
    prev=row
@@ -99,7 +99,7 @@ function elevation(b,x,z){return Math.max(tide(b),Island3D.height(x,z,b.map))}
 function camera(cam,W,H) {
  const yaw=cam.yaw??0, pitch=cam.pitch??.97
  const a=sin(yaw),c=cos(yaw),s=sin(pitch),d=cos(pitch)
- const right=[c,0,-a],up=[-a*s,d,-c*s],eye=[a*d,s,c*d],p=[cam.x,.72,cam.y]
+ const right=[c,0,-a],up=[-a*s,d,-c*s],eye=[a*d,s,c*d],p=[cam.x,cam.height??.72,cam.y]
  return {p,eye,right,up,scale:[W/(2*cam.z),H/(2*cam.z),130],W,H,zoom:cam.z}
 }
 function screen(C,x,h,z){
@@ -111,9 +111,9 @@ function inverse(C,dx,dy,y=0){
  return {x:a*C.right[0]-b*C.right[2],y:a*C.right[2]+b*C.right[0]}
 }
 function unproject(C,b,X,Y){
- let v,h=.72
+ let v,h=C.p[1]
  for(let i=0;i<5;i++){
-  v=inverse(C,X-C.W/2,Y-C.H/2,h-.72)
+  v=inverse(C,X-C.W/2,Y-C.H/2,h-C.p[1])
   v.x+=C.p[0];v.y+=C.p[2]
   h=elevation(b,v.x,v.y)
  }
@@ -139,8 +139,17 @@ uniform float time;
 uniform float sea;
 out highp vec3 pos;
 out highp vec4 dye;
+out highp vec3 softNormal;
 void main(){
-  pos=pt;dye=paint;
+  pos=pt;dye=paint;softNormal=vec3(0.);
+  if(paint.a>=10.){
+    float key=paint.a-10.;
+    vec2 v=vec2(mod(key,2048.),floor(key/2048.))/2047.*2.-1.;
+    vec3 N=vec3(v,1.-abs(v.x)-abs(v.y));
+    if(N.z<0.)N.xy=(1.-abs(N.yx))*sign(N.xy);
+    softNormal=normalize(N);
+    dye.a=7.;
+  }
   if(paint.a==2.) {
     pos.y+=sea+.036*sin(pt.x*1.72+pt.z*2.2+time*1.48)+.034*cos(pt.x*.89-pt.z*3.1-time*1.8);
   }
@@ -154,6 +163,7 @@ const frag=`#version 300 es
 precision highp float;
 precision highp sampler2DShadow;
 in highp vec3 pos;
+in highp vec3 softNormal;
 in highp vec4 dye;
 uniform mat4 lightVP;
 uniform sampler2DShadow shadows;
@@ -193,6 +203,10 @@ float shade(vec3 N){
 }
 void main(){
  vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
+ if(dye.a==7.&&dot(softNormal,softNormal)>.05){
+  vec3 sn=normalize(softNormal);
+  n=normalize(mix(n,dot(sn,n)<0.?-sn:sn,.91));
+ }
  vec2 q=pos.xz;
  vec2 mask=texture(sight,clamp(q/vec2(80,48),0.,1.)).rg;
  float ao=mask.g;
@@ -214,6 +228,15 @@ void main(){
   float contact=clamp((pos.y-.67)*1.4,0.,1.);
   col*=1.-ao*.35*(1.-contact);
   col+=vec3(.018,.015,.009)*smoothstep(.6,.87,wear);
+ }
+ if(dye.a==7.){
+  float rim=pow(1.-max(0.,dot(eye,n)),3.);
+  float edgeLight=pow(max(0.,dot(n,normalize(eye+sun))),28.);
+  float nap=noise(uv*77.)-.5;
+  float skin=smoothstep(.06,.23,dye.r-dye.g);
+  vec3 warmth=vec3(.069,.026,.015)*skin*(1.-diff)*(.6+.4*light);
+  col=col*(.97+.086*nap)+warmth+vec3(.056,.076,.094)*rim+vec3(.055,.044,.033)*edgeLight*light;
+  col*=.79+.21*smoothstep(.68,1.11,pos.y);
  }
  if(dye.a==4.){
   vec2 leaf=vec2(q.x+pos.y*.37,q.y-pos.y*.81)*8.5;
@@ -269,10 +292,11 @@ void main(){
    float d=length(q-fires[j].xy);
    col+=vec3(1.,.42,.09)*(.24+night*.65)*max(0.,1.-d*.39)*fires[j].z;
  }
+ float opacity=1.;
  if(dye.a==6.){
-  float pattern=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
-  if(pattern>.28)discard;
-  col=dye.rgb*mix(vec3(.9,.89,.84),vec3(.28,.39,.49),night);
+  float density=noise(uv*8.+vec2(time*.08,-time*.37))*.66+noise(uv*18.-time*.5)*.34;
+  opacity=(.026+.128*density)*(.28+.72*abs(dot(n,eye)));
+  col=dye.rgb*mix(vec3(1.05,1.02,.99),vec3(.48,.53,.57),night)*(.85+.3*density);
  }
  if(dye.a==1.) col=dye.rgb*(1.1+.08*sin(time*5.+pos.x));
  float fog=mask.r;
@@ -286,7 +310,7 @@ void main(){
  vec2 st=gl_FragCoord.xy/view-.5;
  col*=1.04-.35*dot(st,st);
  col=(col-.32)*1.055+.32;
- color=vec4(col,1.);
+ color=vec4(col,opacity);
 }`
 function fixed(map,low=false){
  const earth=new Mesh(low?136000:275000)
@@ -352,19 +376,179 @@ function fieldTexture(b,side,full=false){
  for(const x of [21,59])stamp(x,31,4.9,2.2,241)
  return a
 }
+// Octahedral encoding fits the quantized normal into the spare material channel.
+// Shared vertices are welded within a single moving model, never across two soldiers.
+function smoothModel(g,start){
+ const d=g.buf,keys=new Map()
+ for(let i=start;i<g.used;i+=21){
+  if(d[i+6]!==7)continue
+  const ax=d[i+7]-d[i],ay=d[i+8]-d[i+1],az=d[i+9]-d[i+2]
+  const bx=d[i+14]-d[i],by=d[i+15]-d[i+1],bz=d[i+16]-d[i+2]
+  const x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx
+  for(let j=i;j<i+21;j+=7){
+   const key=Math.round(d[j]*4096)*17179869184+Math.round(d[j+1]*4096)*262144+Math.round(d[j+2]*4096)
+   let group=keys.get(key)
+   if(!group){group=[0,0,0];keys.set(key,group)}
+   group[0]+=x;group[1]+=y;group[2]+=z;group.push(j+6)
+  }
+ }
+ for(const a of keys.values()){
+  const scale=1/(Math.abs(a[0])+Math.abs(a[1])+Math.abs(a[2])||1)
+  let x=a[0]*scale,y=a[1]*scale
+  if(a[2]<0){const t=x;x=(1-Math.abs(y))*(x<0?-1:1);y=(1-Math.abs(t))*(y<0?-1:1)}
+  const code=10+Math.round((x+1)*1023.5)+2048*Math.round((y+1)*1023.5)
+  for(let j=3;j<a.length;j++)d[a[j]]=code
+ }
+}
 const blend=(a,z,f)=>a+(z-a)*f
+const clamp01=x=>Math.max(0,Math.min(1,x))
+const ease=x=>x*x*(3-2*x)
+const mobileKind=k=>Sim.units[k]?.class
+const armored=k=>['Guard','Pike','Axe','Bolt','Ram','Watch'].includes(k)
+function particleHit(g,b,event,time,low){
+ const {x,y:z,k,from,amount,dead}=event
+ const elapsed=(time-event.at)*.001
+ if(elapsed<0||elapsed>(dead?1.92:.75))return
+ const ship=mobileKind(k)==='Ship',building=!!Sim.buildings[k],siege=mobileKind(k)==='Siege'
+ const heavy=building||ship||siege||mobileKind(from?.k)==='Siege'||from?.k==='Bombard'
+ const metal=armored(k)&&!heavy
+ const dx=x-(from?.x??x-1),dz=z-(from?.y??z),dir=Math.atan2(dz,dx)
+ const base=elevation(b,x,z),at=building?1.42:ship?.78:siege?.66:k==='Boar'?.51:1.07
+ const count=low?3:heavy?(dead?43:21):metal?15:9
+ const power=Math.min(1.75,.59+Math.sqrt(amount)*.12)
+ const seed=event.id*7.43+event.tick*5.2
+ const rnd=i=>{const a=sin(seed+i*23.48)*5932.86;return a-Math.floor(a)}
+ // Chips in the struck material. Their velocities point away from the contact plane.
+ if(elapsed<.85){
+  const reach=(building?1.15:ship?.72:metal?.36:.15)
+  const ox=x-reach*cos(dir),oz=z-reach*sin(dir)
+  for(let i=0;i<count;i++){
+   const a=dir+(rnd(i)-.5)*(heavy?6.28:4.45),v=(.57+rnd(i+41)*3.7)*power
+   const vy=(.29+rnd(i+20)*3.4)*power,life=(.36+rnd(i+72)*.54)*(metal?.56:1)
+   if(elapsed>=life)continue
+   const xt=ox+v*cos(a)*elapsed,zt=oz+v*sin(a)*elapsed
+   const yt=base+at+vy*elapsed-9.85*elapsed*elapsed
+   if(yt<base)continue
+   const ember=metal||heavy&&i%4===0,fade=1-elapsed/life
+   if(ember){
+    const l=Math.min(.075*fade,elapsed+.012)
+    g.beam([xt,yt,zt],[xt-v*cos(a)*l,yt-l*(vy-19.7*elapsed),zt-v*sin(a)*l],(.005+.011*fade)*power,i%3?'!#ffad49':'!#fff6c5',3)
+   }else{
+    const rad=(.018+.062*rnd(i+82))*(heavy?1.25:.39)*fade
+    const col=ship&&i%2?'#bcdcd8':building&&i%2?'#68625a':i%3?'#996640':'#573827'
+    g.push(xt,yt,zt,a,1,elapsed*(8+i),elapsed*(11+i))
+    g.box(0,0,0,rad*2.37,rad,rad*.76,col);g.pop()
+   }
+  }
+  if(!low&&(heavy||!metal||amount>16)){
+   const old=g.material;g.material=6
+   for(let i=0;i<(heavy?9:4);i++){
+    const t=elapsed+rnd(i)*.077,r=(heavy?.64:.146)*t*(1.13+rnd(i+7))
+    if(t>.59)continue
+    g.ball(ox+(.36+rnd(i))*.64*t*cos(i),base+at+(.39+rnd(i+1))*t,oz+.61*t*sin(i),
+     r,r*1.32,r,ship?'#bfd3ce':i%2?'#98846a':'#ac9b79',5,3)
+   }
+   g.material=old
+  }
+ }
+ if(ship&&elapsed<.74&&!low){
+  for(let i=0;i<14;i++){
+   const a=i*TAU/14,r=1.1+elapsed*(1.08+rnd(i)),f=.74-elapsed
+   g.beam([x+r*cos(a),tide(b)+.106,z+r*sin(a)],[x+(r+.2)*cos(a),tide(b)+.1+f*rnd(i)*.76,z+(r+.2)*sin(a)],.047*f,'#eaf9f5',4)
+  }
+ }
+ if(building&&dead){
+  const shrink=clamp01((1.92-elapsed)*2.6),spread=clamp01(elapsed*2.7)
+  if(!low){
+   // Offset individual dust volumes along the footprint as the roof gives way.
+   const old=g.material
+   g.material=6
+   for(let i=0;i<21;i++){
+    const a=i*2.399,rad=(.39+.68*rnd(i))*spread*1.88
+    const q=(.22+rnd(i+59)*.61)*Math.sin(Math.PI*clamp01((elapsed-rnd(i+12)*.16)/1.4))
+    if(q>.005)g.ball(x+cos(a)*rad,base+.11+.79*elapsed+rnd(i+3)*.26,z+sin(a)*rad,q,q*1.12,q,i%3?'#a79881':'#6b6051',6,4)
+   }
+   g.material=old
+  }
+  for(let i=0;i<(low?10:34);i++){
+   const a=i*2.399,r=(.56+spread*1.41)*rnd(i+50),h=Math.max(.078,.91*rnd(i+77)+elapsed*1.9-7.7*elapsed*elapsed)
+   g.push(x+r*cos(a),base+h-.28*(1-shrink),z+r*sin(a),a+Math.min(.48,elapsed)*3,shrink,.24,.34)
+   g.box(0,0,0,rnd(i)*.7+.32,.125,.14,i%2?'#654936':'#7c7467');g.pop()
+  }
+ }
+}
+function battered(g,b,e,y,t,low){
+ const lost=1-e.hp/e.max
+ if(lost<.31||e.left)return
+ const ship=mobileKind(e.k)==='Ship'
+ const r=ship?.65:1.19,base=ship?.47:1.51
+ for(let j=0;j<(lost>.69?3:1);j++){
+  const a=e.id*2.39+j*2.18,x=e.x+cos(a)*r,z=e.y+sin(a)*r
+  const old=g.material
+  if(!low){
+   g.material=6
+   for(let i=0;i<9;i++){
+    const f=(t*.49+i/9+j*.19)%1,w=(.12+.44*f)*lost
+    g.ball(x+f*f*1.36,y+base+f*2.1,z+.24*f*sin(5*f+t),w,w*1.32,w*.88,i%3?'#443d37':'#7e776a',6,3)
+   }
+   g.material=old
+  }
+  if(lost>.51){
+   for(let i=0;i<6;i++){
+    const h=(.57+.22*sin(t*9+i*3.53)+.22*sin(t*12+i))*lost
+    g.tube(x+.18*sin(i),y+base+h*.47,z+.18*cos(i),.12,.008,h,i%2?'!#ff792f':'!#ffd278',5)
+   }
+  }
+ }
+}
+function missile(g,b,u,z,elapsed){
+ const arch=['Sling','Bombard'].includes(u.k),dx=z.x-u.x,dz=z.y-u.y
+ const dist=Math.hypot(dx,dz)
+ if(dist<.02)return
+ const start=elevation(b,u.x,u.y)+(u.k==='Watch'?2.91:u.k==='Bombard'?.42:u.k==='Cutter'?.82:arch?1.38:1.41)
+ const end=elevation(b,z.x,z.y)+(Sim.buildings[z.k]?1.65:mobileKind(z.k)==='Ship'?.79:1.04)
+ const rise=arch?dist*.23:dist*.051
+ const curve=q=>[u.x+dx*q,blend(start,end,q)+4*rise*q*(1-q),u.y+dz*q]
+ const nozzle=Math.min(.8,({Bombard:1.58,Cutter:1.16,Bolt:.85,Bow:.61,Sling:.65}[u.k]||0)/dist)
+ const flight=nozzle+(1-nozzle)*elapsed
+ const tip=curve(flight),tail=curve(Math.max(nozzle,flight-.52/dist))
+ if(arch){
+  g.ball(...tip,.136,.136,.136,'#333234',8,4)
+  if(u.k==='Bombard'&&elapsed<.35)g.ball(...curve(nozzle),.21,.16,.22,'!#ffb538',6,3)
+ }else{
+  g.beam(tail,tip,.018,'#ab8150',5)
+  g.beam(tail,curve(Math.max(0,flight-.41/dist)),.031,'#e8e2c3',4)
+  g.beam(curve(Math.max(0,flight-.074/dist)),tip,.029,'#bfc9c7',4)
+ }
+}
+
+
 class Motion {
- constructor(){this.models=new Map();this.states=new Map();this.t=-1;this.seat=-1;this.trails=[]}
+ constructor(){this.models=new Map();this.states=new Map();this.t=-1;this.seat=-1;this.trails=[];this.strikes=[];this.boundary=-1;this.zoom=32}
  resolve(b,side,time,low){
   if(this.t>b.t||side!==this.seat||this.map!==b.map||Math.abs(b.t-this.t)>12){
-   this.states.clear();this.models.clear();this.trails.length=0
+   this.states.clear();this.models.clear();this.trails.length=0;this.strikes=[];this.boundary=-1
   }
+  if(this.boundary!==b.t){
+   this.frameAt=time
+   const events=b.impacts||b.contacts?.[side]||[]
+   for(const event of events){
+    if(event.tick<=this.boundary)continue
+    const m=this.states.get(event.id)
+    const yaw=m?.yaw??(event.s===1?Math.PI:0)
+    this.strikes.push({...event,at:time-100*(b.t-event.tick),yaw})
+   }
+   this.boundary=b.t
+  }
+  this.strikes=this.strikes.filter(hit=>time-hit.at<(hit.dead?1950:825)).slice(-64)
   this.seat=side;this.map=b.map;this.t=b.t
   const live=new Set(b.units.map(v=>v.id))
   for(const id of this.states.keys())if(!live.has(id))this.states.delete(id)
   return b.units.map(u=>{
    let m=this.states.get(u.id)
-   const target=b.units.find(o=>o.id===u.focus)||b.buildings.find(o=>o.id===u.focus)
+   const last=this.strikes.findLast(e=>e.from?.id===u.id)
+   const taken=this.strikes.findLast(e=>e.id===u.id)
+   const target=b.units.find(o=>o.id===u.focus)||b.buildings.find(o=>o.id===u.focus)||(last&&time-last.at<245?last:null)
    if(!m){
     m={start:time,tx:u.x,ty:u.y,x:u.x,y:u.y,yaw:u.s===1?Math.PI+.35:-.45,until:0}
     this.states.set(u.id,m)
@@ -379,9 +563,31 @@ class Motion {
    if(target)m.yaw=-Math.atan2(target.y-u.y,target.x-u.x)
    const f=low?1:Math.max(0,Math.min(1,(time-m.start)/90))
    m.x=blend(m.a??u.x,u.x,f);m.y=blend(m.b??u.y,u.y,f)
-   return {...u,x:m.x,y:m.y,yaw:m.yaw,moving:m.until>time,attacking:!!(u.wind||u.cd&&target),aim:target}
+   const frac=clamp01((time-this.frameAt)/100)
+   const ranged=(Sim.units[u.k]?.range||0)>=4
+   const phase=u.wind?clamp01((2-u.wind+frac)*.26):last?clamp01(.52+(time-last.at)*.00165):0
+   // A projectile leaves at the start of the two-tick windup. The impact
+   // continues the follow-through. Rewinding to .52 here would fire twice.
+   const draw=ranged&&target&&u.cd>2&&u.cd<=6&&!u.wind
+   const strike=!ranged?phase:u.wind?.52+phase*(.30/.52):
+    draw?.52*clamp01((6-u.cd+frac)/4):last?clamp01(.82+(time-last.at)*.0013):0
+   const flinch=taken?Math.sin(Math.PI*clamp01((time-taken.at)/255))*Math.min(1,.32+taken.amount*.033):0
+   return {...u,x:m.x,y:m.y,yaw:m.yaw,moving:m.until>time,attacking:!!target&&Boolean(u.wind||phase>0&&phase<1||!last&&u.cd),aim:target,strike,flinch,release:u.wind?(2-u.wind+frac)*.5:0}
   })
  }
+}
+// Keep transparent meshes after opaque vertices. They depth-test against the
+// world, blending without occluding other wisps or the surface behind them.
+function separateSmoke(g){
+ const b=g.buf
+ let end=g.used
+ for(let i=0;i<end;i+=21){
+  if(b[i+6]!==6)continue
+  do{end-=21}while(end>i&&b[end+6]===6)
+  if(end<=i)break
+  for(let j=0;j<21;j++){const t=b[i+j];b[i+j]=b[end+j];b[end+j]=t}
+ }
+ return end/7
 }
 function scene(b,side,now,low,motion,g=new Mesh(18000)){
  g.reset()
@@ -390,11 +596,16 @@ function scene(b,side,now,low,motion,g=new Mesh(18000)){
  const fixedY=(u)=>elevation(b,u.x,u.y)
  // Keep finished structures in world space. Rebuild flags in separate time slices
  // to avoid remeshing the entire port on a single frame. Moving actors stay live.
+ const isNear=(u,space=3.8)=>!motion.view||(()=>{
+  const q=screen(motion.view,u.x,fixedY(u)+1,u.y),radius=motion.zoom*space
+  return q.x>=-radius&&q.x<=motion.view.W+radius&&q.y>=-radius&&q.y<=motion.view.H+radius
+ })()
  const visibleBuildings=new Set(b.buildings.map(e=>e.id))
  for(const id of motion.models.keys())if(!visibleBuildings.has(id))motion.models.delete(id)
  for(const e of b.buildings){
+  if(!isNear(e,8))continue
   let y=fixedY(e)
-  const age=b.p[e.s].age||0
+  const age=b.p[e.s].age??e.era??0
   const phase=low||e.k==='Lodge'?0:Math.floor((now+e.id*23)/86)
   const key=[b.map,e.k,e.x,y,e.y,seat(e),age,e.left,e.total,phase,low].join('|')
   let cached=motion.models.get(e.id)
@@ -407,14 +618,20 @@ function scene(b,side,now,low,motion,g=new Mesh(18000)){
    cached={key,form};motion.models.set(e.id,cached)
   }
   g.append(cached.form.data())
+  battered(g,b,e,y,t,low)
   if(e.k==='Hall'&&e.s===side){
    let used=0
    for(let k=b.port?1:0;k<4;k++)for(let j=0;j<Math.min(2,b.p[side].workers[k]);j++){
     const travel=.5+.5*sin(t*1.45+Math.PI*j+k)
     const a=[-.7,2.39,-2.24,.73][k],d=[2.65,.74,-1.21,-2.62][k]
     let x=e.x+a*(.9+.58*travel),z=e.y+d*(.9+.58*travel)
+    const id=2000+used++
+    if(!isNear({x,y:z},3))continue
     g.push(x,elevation(b,x,z),z,-Math.atan2(d,a)+(cos(t*1.45+Math.PI*j+k)>0?0:Math.PI),.77)
-    Actors3D.unit(g,{s:0,k:'Worker',id:2000+used++},t+j,true,false,low);g.pop()
+    const mark=g.used
+    Actors3D.unit(g,{s:0,k:'Worker',id,age,close:motion.zoom>65&&!low},t+j,true,false,low)
+    if(!low&&motion.zoom>38)smoothModel(g,mark)
+    g.pop()
    }
   }
  }
@@ -422,24 +639,59 @@ function scene(b,side,now,low,motion,g=new Mesh(18000)){
   g.push(f.x,fixedY(f),f.y)
   Structures3D.fire(g,{...f,s:seat(f)},t,Sim.high(b.t));g.pop()
  }
- for(const u of draws){
-  const ship=Sim.units[u.k]?.class==='Ship'
+ function renderActor(u,death=0){
+  const ship=mobileKind(u.k)==='Ship',heavy=ship||mobileKind(u.k)==='Siege'
   const y=ship?h+.048+.04*sin(u.id+t*2):fixedY(u)
-  g.push(u.x,y,u.y,u.yaw,1,ship?.035*sin(t*1.3+u.id):0,ship?.026*cos(t*1.9+u.id):0)
-  Actors3D.unit(g,{...u,s:seat(u)},t+u.id*.137,u.moving,u.attacking,low);g.pop()
-  if(!low&&u.aim&&u.cd>0&&Sim.units[u.k]?.range>=4){
-   const v=u.aim,a=1-(u.cd-1)/(10*Sim.units[u.k].interval)
-   if(a<.55&&a>=0){
-    const q=a/.55
-    const path=p=>[blend(u.x,v.x,p),blend(y+1.24,fixedY(v)+.73,p)+sin(p*Math.PI)*1.26,blend(u.y,v.y,p)]
-    g.beam(path(q),path(Math.max(0,q-.1)),.043,'!#ffe0a1',4)
+  const f=low?0:u.flinch||0
+  const fall=ease(clamp01(death/.64)),sink=clamp01((death-.91)*1.34)
+  const shift=(heavy?.038:.108)*f+fall*.18
+  const rise=ship?-.82*death:.115*fall
+  const lean=ship?.035*sin(t*1.3+u.id)+death*.42:0
+  const roll=ship?.026*cos(t*1.9+u.id)+f*.058:heavy?death*.35:f*.132+fall*1.52
+  const visible=isNear(u,heavy?3.85:2.15)
+  if(!visible&&!isNear(u,5.1))return
+  const close=!low&&motion.zoom>58&&visible
+  const simple=low||!visible||(!close&&draws.length>36)
+  const mark=g.used
+  g.push(u.x-cos(u.yaw)*shift,y+rise-.76*sink,u.y+sin(u.yaw)*shift,u.yaw,1,lean,roll)
+  Actors3D.unit(g,{...u,s:seat(u),age:b.p[u.s]?.age??u.era,close,fall},t+u.id*.137,!!u.moving&&!death,!!u.attacking&&!death,simple)
+  g.pop()
+  if(!simple&&motion.zoom>28)smoothModel(g,mark)
+  if(ship&&!death)battered(g,b,u,y,t,low)
+ }
+ for(const u of draws){
+  renderActor(u)
+  if(!low&&u.aim&&u.wind&&(Sim.units[u.k]?.range||0)>=4)missile(g,b,u,u.aim,u.release)
+ }
+ for(const hit of motion.strikes){
+  if(!isNear(hit))continue
+  const elapsed=(now-hit.at)*.001
+  if(hit.dead&&elapsed<1.69&&!low&&!Sim.buildings[hit.k])renderActor(hit,elapsed+.001)
+  if(hit.dead&&elapsed<.885&&Sim.buildings[hit.k]&&!low){
+   // Rebuild strictly from the last visible impact snapshot. Flatten a failing
+   // timber frame under a rotating roof, then settle it below the rubble.
+   const yaw=hit.from?-Math.atan2(hit.y-hit.from.y,hit.x-hit.from.x):0
+   const down=ease(clamp01((elapsed-.055)/.81))
+   const shift=down*.36,ground=fixedY(hit),mark=g.used
+   g.push(hit.x+cos(yaw)*shift,ground-.39*down,hit.y-sin(yaw)*shift,yaw,1,down*.12,-down*.32)
+   g.push(0,0,0,-yaw)
+   Structures3D.building(g,{...hit,s:seat(hit)},hit.era??0,t,false)
+   g.pop();g.pop()
+   const data=g.buf
+   for(let i=mark;i<g.used;i+=7){
+    const h=data[i+1]-ground
+    data[i+1]=ground+h*(1-down)-.34*down
+    const light=1-down*.59
+    data[i+3]*=light;data[i+4]*=light;data[i+5]*=light
    }
   }
+  particleHit(g,b,hit,now,low)
  }
+ draws.impacts=motion.strikes
  if(b.port)Port3D.props(g,b,t,low)
  Farm3D.crew(g,b,side,t,low)
  if(g.stack.length)throw Error('Unclosed model transform')
- return {g,draws}
+ return {g,draws,solid:separateSmoke(g)}
 }
 function uniforms(b,now,low){
  const reefs=Sim.rocks(b.map).filter(x=>x.reef).flatMap(x=>[x.x,x.y,x.r])
@@ -495,7 +747,7 @@ function create(canvas) {
    count=g.used/7
    gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
    gl.bufferData(gl.ARRAY_BUFFER,g.data(),dynamic?gl.DYNAMIC_DRAW:gl.STATIC_DRAW)
-  },draw(){gl.bindVertexArray(vao);gl.drawArrays(gl.TRIANGLES,0,count)}}
+  },draw(first=0,n=count){gl.bindVertexArray(vao);gl.drawArrays(gl.TRIANGLES,first,n)}}
  }
  const ground=batch(),ocean=batch(),mobile=batch(),mesh=new Mesh(24000)
  const L=matrix(light),motion=new Motion()
@@ -508,7 +760,8 @@ function create(canvas) {
    const a=fixed(b.map,low);ground.upload(a.earth);ocean.upload(a.water)
    key=k;lastSight='';lastShadow=-Infinity
   }
-  const {draws}=scene(b,side,now,low,motion,mesh)
+  motion.zoom=C.zoom;motion.view=C
+  const {draws,solid}=scene(b,side,now,low,motion,mesh)
   mobile.upload(mesh,true)
   const nk=side+':'+b.t+':'+full
   if(nk!==lastSight){
@@ -523,7 +776,7 @@ function create(canvas) {
    gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(sunPass.program)
    gl.uniformMatrix4fv(sunPass.un.vp,false,L)
    gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(2,3)
-   ground.draw();mobile.draw()
+   ground.draw();mobile.draw(0,solid)
    gl.disable(gl.POLYGON_OFFSET_FILL)
    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
    lastShadow=now
@@ -539,10 +792,15 @@ function create(canvas) {
   gl.uniform1f(z.shadowPixel,1/dim);gl.uniform2f(z.view,w,h)
   gl.uniform1i(z.shadows,0);gl.uniform1i(z.sight,1)
   gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
-  ground.draw();ocean.draw();mobile.draw()
+  ground.draw();ocean.draw();mobile.draw(0,solid)
+  const smoke=mesh.used/7-solid
+  if(smoke){
+   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
+   gl.depthMask(false);mobile.draw(solid,smoke);gl.depthMask(true);gl.disable(gl.BLEND)
+  }
   return draws
  }
  return {draw}
 }
-globalThis.World3D=Object.freeze({Mesh,camera,matrix,scene,fixed,uniforms,light,sun,vert,frag,depth,visibility,fieldTexture,Motion,create,screen,inverse,unproject,elevation})
+globalThis.World3D=Object.freeze({Mesh,smoothModel,camera,matrix,scene,fixed,uniforms,light,sun,vert,frag,depth,visibility,fieldTexture,Motion,create,screen,inverse,unproject,elevation})
 })()

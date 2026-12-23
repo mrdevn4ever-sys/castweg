@@ -63,8 +63,28 @@ Select the **App** scheme and an iOS Simulator in Xcode. The workflow contains t
 
 ## Connected local builds
 
-Set `CASTAWAY_API` to the HTTPS origin of a game server you operate before running `npm run sync`. Supply no credentials, path, query or fragment. The server's `ALLOW_ORIGINS` setting for both WebViews is `capacitor://localhost,https://localhost`. The client keeps a separate guest key for each server origin. Remove the environment variable and sync again to restore solo mode. Rebuild the native application after each change. The GitHub workflow explicitly clears this variable.
+Set `CASTAWAY_API` to the HTTPS origin of a game server you operate before staging. Supply no credentials, path, query or fragment. The server's `ALLOW_ORIGINS` setting for both WebViews is `capacitor://localhost,https://localhost`. The client keeps a separate guest key for each server origin. Save a one-use recovery code under **Profile → Account and recovery** before changing installations.
 
-Before publication, clear the working title and development identifier, configure production signing, and test real devices for readability, touch controls, battery use, sleep and resume, memory pressure and reconnection. This build does not process payments.
+For an existing generated project, choose the platform at the prompt. Run from `native/` in a POSIX shell.
+
+```sh
+read -r -p 'HTTPS region origin: ' CASTAWAY_API
+export CASTAWAY_API
+read -r -p 'Platform (ios or android): ' platform
+npm run stage
+npx --no-install cap sync "$platform"
+node brand.mjs "$platform"
+node payments.mjs "$platform"
+```
+
+Rebuild the native application after each change. To restore solo mode, run `unset CASTAWAY_API` and repeat the staging, sync and post-sync commands with the same platform. The GitHub workflow clears this variable for its default artifacts.
+
+## Mobile checkout
+
+`payments.mjs` installs the StoreKit or Play Billing integration after synchronization. Registration depends on the HTTPS origin embedded in the staged app. Solo artifacts compile the native implementation with its bridge disabled. The ordinary web client cannot open checkout.
+
+To exercise the store, use a signed device build, configured products, a sandbox region and the matching provider account. The mobile catalog supplies localized prices. A transaction is finished or consumed only after the server confirms its grant. If the app closes during checkout, sign in to the same region account and use **Harbor services → Check unfinished purchases**. Keep store API credentials and receipt keys on the private server.
+
+Read [Running accounts and harbor services](../docs/Services.md) for product IDs, environment settings, the refund process and release checks. Before publication, clear the working title and identifier, coordinate any identifier changes with the bridges and server, configure production signing and test real devices for readability, touch controls, battery use, sleep, resume, memory pressure and reconnection.
 
 See the [Capacitor support policy](https://capacitorjs.com/docs/reference/support-policy), [Capacitor 8 toolchain requirements](https://capacitorjs.com/docs/updating/8-0), [Swift Package Manager guidance](https://capacitorjs.com/docs/ios/spm) and [GitHub standard runner reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).

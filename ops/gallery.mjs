@@ -25,14 +25,14 @@ body:before{content:"";position:fixed;inset:0;background:linear-gradient(#061218
 </style></head><body><canvas id="view"></canvas>
 <header><div>CASTAWAY<small>The Broken Bell · Harbor study</small></div>
 <nav><select id="age" aria-label="Settlement stage"><option>Driftwood</option><option>Stone</option><option>Iron</option><option selected>Sail</option></select><button id="light">Night</button><button id="orbit" aria-pressed="false">Orbit</button></nav></header>
-<footer><nav id="views"><button>Village</button><button>Hall</button><button>Fields</button><button>Shore</button></nav>
+<footer><nav id="views"><button>Village</button><button>Hall</button><button>Fields</button><button>Shore</button><button>Scout</button></nav>
 <nav><button id="left" aria-label="Rotate left">↶</button><button id="right" aria-label="Rotate right">↷</button><button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button><button id="tilt">Tilt</button></nav></footer>
 <div id="error" hidden>Open this file in a browser with WebGL 2 enabled to explore the island.</div>
 <script>${code}
 </script><script>
 (()=>{
 const el=id=>document.getElementById(id),canvas=el('view'),G=World3D
-const shots=[[14.5,17.8,39,.47,.76],[8.9,15,17,-.38,.63],[18.8,14.3,27,.57,.8],[14.4,28.7,32,.24,.51]]
+const shots=[[14.5,17.8,39,.47,.76],[8.9,15,17,-.38,.63],[18.8,14.3,27,.57,.8],[14.4,28.7,32,.24,.51],[11.55,21.57,6.45,1.13,.39]]
 const buttons=[...el('views').children],touches=new Map()
 const cam={};let b,night=false,orbit=false,renderer,W,H,span,last=0,frame=0
 function resize(){
@@ -49,7 +49,7 @@ function state(){
 }
 function visit(i){
  const [x,y,width,yaw,pitch]=shots[i]
- Object.assign(cam,{x,y,yaw,pitch});span=width
+ Object.assign(cam,{x,y,yaw,pitch,height:i===4?1.65:.72});span=width
  buttons.forEach((v,j)=>v.setAttribute('aria-pressed',i===j))
 }
 function loop(t){
@@ -74,7 +74,7 @@ el('orbit').onclick=()=>{orbit=!orbit;el('orbit').setAttribute('aria-pressed',or
 el('left').onclick=()=>cam.yaw-=.28
 el('right').onclick=()=>cam.yaw+=.28
 el('tilt').onclick=()=>cam.pitch=cam.pitch<.61?.83:cam.pitch<1?1.19:.52
-const zoom=k=>span=Math.max(10,Math.min(48,span*k))
+const zoom=k=>span=Math.max(4.35,Math.min(48,span*k))
 el('out').onclick=()=>zoom(1.24)
 el('in').onclick=()=>zoom(.81)
 canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?.9:1.11)}

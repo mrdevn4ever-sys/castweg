@@ -156,13 +156,26 @@ function cancel(h,id){
  })
  advance(h,h.time)
 }
-// Local balancing sandbox only. No price, receipt or entitlement is involved.
-function trial(h,kind,now=h.time){
+// Both server-verified purchases and isolated offline trials use bounded throughput.
+function grant(h,kind,now=h.time){
  const all=['hands','quick','nets']
  if(kind!=='set'&&!all.includes(kind))return 'Unknown service.'
  if(!Number.isFinite(now))return 'Invalid time.'
  advance(h,Math.max(h.time,now))
  for(const k of kind==='set'?all:[kind])h.boost[k]=Math.max(h.time,h.boost[k])+WEEK
+ advance(h,h.time)
+ return ''
+}
+// A refund removes only the unused part of this receipt. Already completed work is retained.
+function revoke(h,kind,now,until){
+ const all=['hands','quick','nets']
+ if(kind!=='set'&&!all.includes(kind))return 'Unknown service.'
+ if(!Number.isFinite(now)||!until)return 'Invalid receipt.'
+ advance(h,Math.max(h.time,now))
+ for(const k of kind==='set'?all:[kind]){
+  const remaining=Math.min(WEEK,Math.max(0,(Number(until[k])||0)-h.time))
+  if(remaining)h.boost[k]=Math.max(h.time,h.boost[k]-remaining)
+ }
  advance(h,h.time)
  return ''
 }
@@ -173,5 +186,5 @@ function split(h,percent){
  advance(h,h.time)
  return ''
 }
-globalThis.Harbor={create,projects,advance,plan,cancel,age,afford,rates,ready,trial,split}
+globalThis.Harbor={create,projects,advance,plan,cancel,age,afford,rates,ready,grant,trial:grant,revoke,split}
 })()

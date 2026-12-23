@@ -28,3 +28,8 @@ node_modules/
 __pycache__/
 .DS_Store
 Thumbs.db
+*.receipts.key
+*.p8
+*service-account*.json
+*.der
+*.p12

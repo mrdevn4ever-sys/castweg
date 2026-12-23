@@ -24,7 +24,10 @@ install -d -m 0755 "$base/releases"
 release=$(mktemp -d "$base/releases/$(date -u +%Y%m%d-%H%M%S).XXXXXX")
 install -d "$release/ops"
 install -m 0644 server.mjs "$release"
-install -m 0644 ops/world.mjs ops/backup.mjs "$release/ops"
+install -m 0644 ops/world.mjs ops/accounts.mjs ops/purchases.mjs ops/backup.mjs "$release/ops"
+install -d "$release/ops/billing"
+install -m 0644 ops/billing/package*.json "$release/ops/billing"
+if [ "${CASTAWAY_INSTALL_BILLING:-0}" = 1 ]; then (cd "$release/ops/billing" && npm ci --ignore-scripts --omit=dev --no-audit --no-fund); fi
 cp -R web "$release/web"
 chmod -R u=rwX,go=rX "$release"
 ln -sfn "$node_bin" "$base/node"

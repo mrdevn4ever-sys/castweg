@@ -1,18 +1,18 @@
-✔ serves only public files, authenticates guests and rejects forged commands (67.655711ms)
-✔ friendly room, two private streams, reconnect, command deduplication, replay access (43.773322ms)
-✔ ranked surrender timer, placement Elo, task XP, opponent exclusions, timeout (32.321446ms)
-✔ one absent loses, mutual disconnect voids with no rating change (18.284132ms)
-✔ persistent guest, in-flight match, current orders and final replay survive restarts (23.756566ms)
-✔ UTC war orders reserve, release, stake, score and clear at rollover (33.545782ms)
-✔ 33 islands, 56 symmetric edges, eight crews, simultaneous captures, supply cuts, ties and awards (0.96949ms)
-✔ first Voyage follows the live rules through a natural win, then unlocks Salt Steps (220.319868ms)
-✔ live WAL backup restores a guest and content without copying runtime paths (96.022092ms)
-✔ deployment helpers parse under POSIX sh and restrict the proxy to a single valid DNS host (52.536659ms)
-✔ a full public match reaches the 10-minute deadlock and grants both players one draw (52.819308ms)
-✔ midnight closes orders, releases reservations, and voids unresolved war without rating changes (20.582783ms)
-✔ alliance pins, expiry, captain succession and 24-hour cooldown (17.87881ms)
-✔ Two-game admission cap rejects a third session without a debit and reopens after a game (21.229918ms)
-✔ Native preflight allows only configured origins and preserves local assets (54.150325ms)
+✔ serves only public files, authenticates guests and rejects forged commands (77.443022ms)
+✔ friendly room, two private streams, reconnect, command deduplication, replay access (60.596863ms)
+✔ ranked surrender timer, placement Elo, task XP, opponent exclusions, timeout (33.1673ms)
+✔ one absent loses, mutual disconnect voids with no rating change (19.192853ms)
+✔ persistent guest, in-flight match, current orders and final replay survive restarts (32.22831ms)
+✔ UTC war orders reserve, release, stake, score and clear at rollover (58.011294ms)
+✔ 33 islands, 56 symmetric edges, eight crews, simultaneous captures, supply cuts, ties and awards (10.993077ms)
+✔ first Voyage follows the live rules through a natural win, then unlocks Salt Steps (1775.182366ms)
+✔ live WAL backup restores a guest and content without copying runtime paths (270.821297ms)
+✔ deployment helpers parse under POSIX sh and restrict the proxy to a single valid DNS host (206.758339ms)
+✔ a full public match reaches the 10-minute deadlock and grants both players one draw (129.277127ms)
+✔ midnight closes orders, releases reservations, and voids unresolved war without rating changes (47.87949ms)
+✔ alliance pins, expiry, captain succession and 24-hour cooldown (34.770826ms)
+✔ Two-game admission cap rejects a third session without a debit and reopens after a game (23.461643ms)
+✔ Native preflight allows only configured origins and preserves local assets (88.894011ms)
 ℹ tests 15
 ℹ suites 0
 ℹ pass 15
@@ -20,5 +20,5 @@
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 890.33315
+ℹ duration_ms 3165.081392
 Local server checks passed. No installation performed.

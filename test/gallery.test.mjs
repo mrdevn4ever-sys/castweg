@@ -15,7 +15,7 @@ test('Read-only harbor study embeds the engine and submits each age, daylight an
  const html=readFileSync(file,'utf8')
  assert.doesNotMatch(html,/<script\s+src|localStorage|fetch\(/)
  const controls=Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(m=>[m[1],{setAttribute(){},addEventListener(){}}]))
- controls.views.children=Array.from({length:4},()=>({setAttribute(){}}))
+ controls.views.children=Array.from({length:5},()=>({setAttribute(){}}))
  controls.age.selectedIndex=3
  const submissions=[],timers=[]
  const gl=new Proxy({

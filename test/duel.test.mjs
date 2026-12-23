@@ -113,7 +113,7 @@ function makeClient(origin){
       getContext(){return new Proxy({},{get:()=>()=>{}})}}
   }
   for(const tag of index.matchAll(/ id="([^"]+)"/g))nodes[tag[1]]=node()
-  for(const id of ['roomMap','roomCode','newCrew','newName'])nodes[id]=node()
+  for(const id of ['roomMap','roomCode','newCrew','newName','deletion','recoveryCode'])nodes[id]=node()
   const document={
     getElementById:id=>nodes[id],querySelector:()=>node(),body:node(),
     addEventListener:(kind,cb)=>{handlers[kind]=cb}
@@ -356,3 +356,58 @@ test('War Order and Ranked opponents finish one duel with separate stakes and co
   assert.match(a.html,/Your orders 2\/2/)
   assert.equal(a.last('status').payload.report.changes[0].scores[0].points,3)
 })
+
+test('An online harbor persists across a one-use account transfer. Deletion keeps the solo save isolated',async t=>{
+ const f=await fixture(t),a=await f.client(),other=await f.client()
+ const {accountId}=a.last('login').payload
+ await a.click('home');await a.click('plan:0');await a.click('plan:1')
+ assert.deepEqual(a.last('home').payload.home.plan,[1])
+ await a.click('crew');await a.click('dec:1');await a.click('inc:0')
+ assert.deepEqual(a.last('home').payload.home.w,[5,3,2,2,0])
+ await a.click('home');await a.click('testOffers')
+ assert.doesNotMatch(a.html,/TRY FREE/)
+ assert.match(a.html,/Purchases require/)
+ await a.click('close');await a.click('profile');await a.click('access')
+ await a.click('issueAsk');await a.click('issue')
+ const {code}=a.last('recovery').payload
+ assert.ok(a.html.includes(code))
+ await a.click('close')
+ assert.ok(!a.html.includes(code))
+ f.day()
+ await other.click('profile');await other.click('access');await other.click('recover')
+ other.nodes.recoveryCode.value=code
+ await other.click('redeem')
+ assert.equal(other.last('status').payload.accountId,accountId)
+ await other.click('close');await other.click('home')
+ assert.deepEqual(other.last('home').payload.home.done,[0,1])
+ await other.click('crew');await other.click('storePreset:1')
+ assert.deepEqual(other.last('home').payload.home.presets[1],[5,3,2,2,0])
+ await other.click('close');await other.click('profile');await other.click('access')
+ await other.click('deleteAsk');await other.click('erase')
+ assert.equal(other.last('delete'),undefined)
+ other.nodes.deletion.value='DELETE'
+ await other.click('erase')
+ assert.equal(other.last('delete').payload.ok,true)
+ assert.match(other.nodes.caption.textContent,/Solo/)
+ await other.click('home')
+ assert.match(other.html,/Net Loft/)
+ assert.doesNotMatch(other.html,/Completed/)
+})
+
+test('A crew member can report, block and then unblock through the player profile',async t=>{
+ const f=await fixture(t),a=await f.client(),b=await f.client()
+ const id=b.last('login').payload.me.id
+ await a.click('alliance')
+ a.nodes.newCrew.value='Clear water'
+ await a.click('createCrew')
+ await b.click('alliance');await b.click('joinCrew:'+a.last('alliance').payload.me.alliance)
+ await a.click('alliance');await a.click('safety:'+id);await a.click('reportAsk:'+id+':name')
+ assert.equal(a.last('safety'),undefined)
+ await a.click('report:'+id+':name')
+ assert.ok(a.last('safety').ok)
+ await a.click('alliance');await a.click('safety:'+id);await a.click('block:'+id)
+ assert.deepEqual(a.last('safety').payload.me.blocked,[id])
+ await a.click('access');await a.click('safety:'+id);await a.click('unblock:'+id)
+ assert.deepEqual(a.last('safety').payload.me.blocked,[])
+})
+

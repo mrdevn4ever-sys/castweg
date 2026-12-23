@@ -324,6 +324,63 @@ function cabin(g,x,y,z,w,d,h,r,p,yaw=0,cover='wood'){
   roof(g,w,d,h,r,p,cover==='straw'?3:4,cover)
   g.pop()
 }
+// Relics of the first wreck end up in the later workshops. The same timber
+// frame gains a stone sill, an iron tie, then a canvas work shelter.
+function sill(g,p,x,y,z,w,d,h){
+  g.box(x,y+h*.5,z,w,h,d,stone)
+  if(p.detail)masonry(g,x,y,z,w,h,d,h>.31?2:1)
+  g.box(x,y+h,z,w+.052,.065,d+.052,p.age>=2?iron:'#918976')
+}
+function strap(g,p,x,y,z,w,h){
+  g.box(x,y,z,w,h,.054,iron)
+  if(p.detail)for(const s of both)
+    g.box(x+s*(w-.076)*.5,y,z+.032,.034,.034,.017,p.age===3?brass:steel)
+}
+function awning(g,p,x,y,z,w,d,t){
+  // Tensioned between a wall ledger and two posts. Cloth buckles in the wind
+  // between seams. Keep small awnings unanimated on cached Lodges.
+  g.push(x,y,z)
+  const half=w*.5
+  g.box(0,.077,d,w+.12,.062,.074,oak)
+  g.box(0,.365,0,w+.058,.077,.079,pitch)
+  for(const s of both){
+    g.box(half*s,-y*.43,d,.061,y*1.099,.061,pitch)
+    g.beam([half*s,-.344,d],[half*s,.143,d*.597],.036,worn,4)
+    g.tube(half*s,.141,d,.058,.023,.161,brass,5)
+  }
+  const n=p.detail?7:5,rows=p.detail?4:2
+  const point=(j,u)=>[w*(j/n-.5),.414-.301*u-.085*sin(PI*u)+.029*sin(t*1.91+j)*sin(PI*u),d*u]
+  for(let j=0;j<n;j++){
+    const color=j===1||j===n-2?p.cloth:salt[(j+3)%8]
+    for(let i=0;i<rows;i++){
+      const a=i/rows,b=(i+1)/rows
+      g.quad(point(j,a),point(j+1,a),point(j+1,b),point(j,b),color)
+    }
+    const a=point(j,1),b=point(j+1,1)
+    g.tri(a,b,[(a[0]+b[0])*.5,-.08+.018*sin(j*2+t*3),d+.062],color)
+  }
+  g.pop()
+}
+function signal(g,p,x,y,z,w,t){
+  // A hoisted, wind-shaped foresail. Its high clew reads above a slate roof.
+  g.push(x,y,z)
+  const h=w*.91
+  g.tube(0,h*.48,0,.048,.031,h*1.114,pitch,5)
+  g.tube(0,h*1.04,0,.079,.015,.13,brass,5)
+  const pt=(i,u)=>{
+    const q=i/6,v=1-q
+    return [q*w,v*h*(.056+u*.921)+q*h*.123,
+      .024+sin(q*PI)*(.095+.036*sin(t*2.2+u*2))+.083*sin(u*PI)*v]
+  }
+  for(let i=0;i<6;i++)for(let j=0;j<3;j++){
+    const a=j/3,b=(j+1)/3,c=j===0&&i<4?p.glaze:salt[(i+4)%8]
+    if(i===5)g.tri(pt(i,a),pt(i+1,a),pt(i,b),c)
+    else g.quad(pt(i,a),pt(i+1,a),pt(i+1,b),pt(i,b),c)
+  }
+  g.beam([-.074,.04,0],[w+.065,h*.122,0],.036,worn,4)
+  if(p.detail)rope(g,[0,h,0],[w+.051,h*.154,0],.038)
+  g.pop()
+}
 function shield(g,x,y,z,p,size=1,target=false){
   // Tilt the shield back toward the overhead camera.
   g.push(x,y,z,0,size,-.58)
@@ -364,8 +421,8 @@ function longhouse(g,p,age,t){
       rope(g,[s*.463,.642,1.316],[s*1.26,.621,1.052],.144)
     }
   }
-  cabin(g,0,.28,-.065,2.57,1.78,1.13,.933,p,0,upper?'slate':'sail')
-  if(!upper){
+  cabin(g,0,.28,-.065,2.57,1.78,1.13,.933,p,0,upper?'slate':improved?'straw':'sail')
+  if(!improved){
     // A prow salvaged from the wreck braces the first sailcloth roof.
     const point=[[-1.285,.273,.311],[-1.482,1.141,.193],[-1.525,1.909,.061],[-1.387,2.48,.004],[-1.538,2.718,-.025],[-1.711,2.645,-.052]]
     for(let i=0;i<point.length-1;i++)g.beam(point[i],point[i+1],.101-.008*i,i%2?oak:pitch,4)
@@ -387,6 +444,11 @@ function longhouse(g,p,age,t){
     g.box(.451*j,.941,1.369,.093,.206,.048,firelight)
   }
   if(improved){
+    for(const s of both){
+      sill(g,p,s*1.239,.309,.806,.398,.487,.683)
+      g.box(1.239*s,1.132,.807,.228,.32,.249,upper?iron:oak)
+      if(upper)strap(g,p,1.239*s,1.14,.943,.278,.098)
+    }
     g.box(-.88,1.994,-.44,.371,1.33,.354,stone)
     g.box(-.88,2.63,-.44,.464,.136,.451,iron)
     g.box(-.88,2.708,-.44,.281,.031,.263,dark)
@@ -412,6 +474,8 @@ function longhouse(g,p,age,t){
     }
   }
   if(maritime){
+    signal(g,p,-1.073,2.48,.367,1.184,t)
+    rope(g,[-1.08,3.499,.367],[-1.42,1.59,-.965],.141)
     for(const s of both){
       g.tube(1.289*s,1.35,.998,.045,.038,1.964,brass,6)
       g.tri([s*1.26,2.254,1.03],[s*1.24,1.113,1.045],[s*.669,1.107,1.14],bone)
@@ -419,11 +483,25 @@ function longhouse(g,p,age,t){
       g.tri([s*1.239,1.868,1.05],[s*1.228,1.276,1.087],[s*.951,1.265,1.115],p.cloth)
     }
   }
-  flag(g,upper?-.44:0,2.309,0,p,t,.97,true)
+  flag(g,maritime?.711:upper?-.44:0,maritime?2.894:2.309,0,p,t,maritime?.828:.97,true)
   g.pop()
 }
 function lodge(g,p){
-  cabin(g,-.154,0,-.158,1.948,1.42,.863,.833,p,-.108,'straw')
+  cabin(g,-.154,0,-.158,1.948,1.42,.863,.833,p,-.108,p.age===0?'sail':p.age===1?'straw':'slate')
+  if(p.age>0){
+    g.push(-.154,0,-.158,-.108)
+    for(const s of both)sill(g,p,s*.963,0,0,.297,1.556,.354)
+    g.pop()
+  }
+  if(p.age>=2){
+    g.box(-.688,1.703,-.347,.365,.148,.341,iron)
+    for(const s of both){
+      g.box(.64*s-.14,.86,.585,.085,.093,.189,iron)
+      g.beam([s*.913-.14,.28,.648],[s*.543-.14,.865,.65],.051,iron,4)
+    }
+    strap(g,p,-.67,1.885,-.2,.315,.085)
+  }
+  if(p.age===3)awning(g,p,-.142,.954,.568,1.74,.693,0)
   g.box(-.674,1.566,-.352,.239,.871,.272,stone)
   g.box(-.674,2.002,-.352,.309,.099,.338,iron)
   g.box(-.674,2.051,-.352,.158,.044,.178,dark)
@@ -467,7 +545,22 @@ function yard(g,p,t){
     const arc=(angle,r)=>[.362+r*sin(angle),.098,.29+.608*r*cos(angle)]
     g.quad(arc(a,.91),arc(a,.98),arc(b,.98),arc(b,.91),'#bb9163')
   }
-  cabin(g,-.587,.079,-.504,1.49,1.052,.934,.675,p)
+  cabin(g,-.587,.079,-.504,1.49,1.052,.934,.675,p,0,p.age===0?'sail':p.age===1?'wood':'slate')
+  if(p.age>=1)for(const s of both){
+    sill(g,p,s*.552,.096,1.127,.339,.344,.674)
+    g.box(s*.55,.867,1.127,.191,.14,.192,oak)
+    if(p.age>=2){
+      g.box(s*.552,1.126,1.127,.156,.854,.164,pitch)
+      g.tube(s*.552,1.616,1.127,.111,0,.207,steel,4,PI/4)
+      strap(g,p,s*.552,1.209,1.222,.226,.125)
+      g.beam([s*.552,.808,1.112],[s*.261,1.311,1.112],.056,iron,4)
+    }
+  }
+  if(p.age>=2){
+    g.box(0,1.334,1.106,1.435,.162,.141,iron)
+    g.box(0,1.44,1.108,1.52,.061,.199,worn)
+  }
+  if(p.age===3)signal(g,p,-.582,1.444,1.177,1.013,t)
   for(let i=0;i<8;i++){
     const x=-1.296+i*.374,h=.56+.18*cos(i*1.35)
     if(i===3||i===4)continue
@@ -516,7 +609,21 @@ function range(g,p,t){
   }
   // Small roofed arrow stand beside the two firing lanes.
   for(const x of [-1.432,-.816])for(const z of [-.976,.953])g.box(x,.888,z,.11,1.479,.106,pitch)
-  g.push(-1.131,0,.005,PI/2);roof(g,2.091,.59,1.612,.457,p,3,'sail');g.pop()
+  g.push(-1.131,0,.005,PI/2);roof(g,2.091,.59,1.612,.457,p,3,p.age>=2?'slate':'sail');g.pop()
+  if(p.age>=1){
+    sill(g,p,.406,.14,-1.174,2.291,.334,.66)
+    if(p.age>=2){
+      // Bolt-proof shields protect the sides of the shooting butts.
+      for(const x of [-.672,.405,1.463]){
+        g.box(x,.874,-.847,.117,1.486,.157,pitch)
+        g.tube(x,1.624,-.847,.116,0,.235,steel,4,PI/4)
+        strap(g,p,x,1.418,-.748,.223,.086)
+      }
+      g.box(.398,1.504,-.872,2.379,.126,.138,iron)
+      for(const x of [-.153,.954])g.box(x,1.558,-.783,.221,.096,.079,brass)
+    }
+    if(p.age===3)awning(g,p,.384,1.655,-.957,2.282,.735,t)
+  }
   g.box(-1.105,.544,.005,.577,.45,1.74,worn)
   rail(g,-1.45,1.119,-.71,1.119,.14,.563,3);flag(g,-1.151,2.05,-.704,p,t,.79)
   for(let i=0;i<4;i++){
@@ -551,6 +658,22 @@ function watch(g,p,t){
     g.box(s*.7,.307,a*.7,.343,.307,.343,iron)
     g.beam([s*.617,.422,a*.669],[-s*.518,1.73,a*.529],.061,pitch,4)
   }
+  if(p.age>=1){
+    sill(g,p,0,.302,-.011,1.382,1.388,.498)
+    g.box(0,1.044,-.011,1.17,.544,1.14,stone)
+    for(let j=0;j<4;j++){
+      g.push(0,0,0,j*PI/2)
+      g.box(0,1.081,.573,.103,.299,.038,dark)
+      g.box(0,1.251,.589,.278,.051,.109,'#918c79')
+      if(p.age>=2){
+        // Outboard braces support the cantilevered iron gallery.
+        g.beam([-.528,.723,.667],[-.834,1.919,.918],.061,iron,4)
+        g.box(0,1.947,.932,1.906,.167,.077,iron)
+        if(p.detail)for(let i=-2;i<3;i++)g.box(.376*i,1.947,.977,.041,.04,.029,brass)
+      }
+      g.pop()
+    }
+  }
   g.box(0,1.894,0,1.884,.21,1.81,pitch)
   g.box(0,2.041,0,1.825,.112,1.754,worn)
   for(const s of both){
@@ -559,7 +682,7 @@ function watch(g,p,t){
   }
   g.tube(0,2.414,0,.28,.277,.517,'!#ffcd71',7)
   g.tube(0,2.723,0,.41,.16,.188,iron,7)
-  g.tube(0,3.052,0,1.301,.116,.643,tar[1],4,PI/4)
+  g.tube(0,3.052,0,1.301,.116,.643,p.age>=2?tar[1]:pitch,4,PI/4)
   for(let j=0;j<4;j++){
     g.push(0,0,0,j*PI/2)
     if(p.detail)for(let i=0;i<6;i++){
@@ -567,7 +690,7 @@ function watch(g,p,t){
       for(let j=0;j<n;j++){
         const u=i/6-.019,v=(i+1)/6,a=2*j/n-1,d=2*(j+1)/n-1.008
         const a1=at(u,a,.024),b1=at(u,d,.023)
-        g.quad(a1,b1,at(v,d),at(v,a),shales[(j*5+i*3)%8])
+        g.quad(a1,b1,at(v,d),at(v,a),(p.age>=2?shales:shakes)[(j*5+i*3)%8])
         g.quad(a1,b1,at(u,d,-.026),at(u,a,-.026),pitch)
         g.tri(a1,b1,at(u+.014,a+.04,.027),'#81918d')
       }
@@ -575,7 +698,7 @@ function watch(g,p,t){
     else for(let i=0;i<4;i++){
       const u=i*.25,v=u+.25
       const at=(q,side,raised=0)=>[side*(.919-.838*q),2.736+.643*q+raised,.929-.837*q]
-      g.quad(at(u,-1),at(u,1),at(v,1),at(v,-1),i===1?p.cloth:i===0?p.deep:i===2?p.slate:tar[2])
+      g.quad(at(u,-1),at(u,1),at(v,1),at(v,-1),p.age<2?timber[i]:i===1?p.cloth:i===0?p.deep:i===2?p.slate:tar[2])
       g.tri(at(u,-.48,.009),at(u,-.28,.009),at(v,.19,.009),i===1?p.glaze:tar[4])
     }
     g.pop()
@@ -590,12 +713,52 @@ function watch(g,p,t){
     g.tri([s*.743,2.027,.879],[s*.518,2.027,.879],[s*.631,1.867,.879],p.cloth)
     g.box(s*.63,2.232,.905,.06,.24,.026,brass)
   }
-  flag(g,0,3.342,0,p,t,.588,true)
+  if(p.age>=2){
+    // Finials double as attachment points for the Sail-age signal yardarm.
+    for(const s of both){
+      g.tube(s*.91,2.814,.928,.089,.056,.452,iron,6)
+      g.tube(s*.91,3.101,.928,.071,0,.176,brass,6)
+    }
+    if(p.age===3){
+      g.beam([-1.287,3.575,0],[1.277,3.575,0],.05,oak,5)
+      for(const s of both){
+        rope(g,[s*.91,2.919,.928],[s*1.198,3.576,0],.063)
+        g.beam([0,3.421,0],[s*.84,3.575,0],.032,brass,4)
+        const pt=(u,v)=>[s*(.858+.374*v)+u*.092*sin(t*2.8+s),3.574-.769*u,.18*u*cos(t*2.46+u*1.8+s)]
+        for(let i=0;i<4;i++)g.quad(pt(i/4,0),pt(i/4,1),pt((i+1)/4,1),pt((i+1)/4,0),i===2?bone:p.cloth)
+      }
+    }
+  }
+  flag(g,0,3.342,0,p,t,p.age===3?.769:.588,true)
 }
 function forge(g,p,t){
   g.box(0,.11,0,3.185,.22,2.41,stone)
   if(p.detail)masonry(g,0,0,0,3.185,.22,2.41)
-  cabin(g,-.759,.171,-.157,1.261,1.586,1,.633,p,0,'slate')
+  cabin(g,-.759,.171,-.157,1.261,1.586,1,.633,p,0,p.age<1?'sail':p.age<2?'wood':'slate')
+  if(p.age>=1)sill(g,p,-1.292,.205,-.124,.388,1.784,.439)
+  if(p.age>=2){
+    for(const s of both){
+      g.box(.73+s*.516,.739,.482,.117,.992,.264,iron)
+      strap(g,p,.73+s*.516,1.114,.623,.174,.103)
+    }
+    g.tube(.73,2.615,-.233,.438,.418,.124,iron,10)
+  }
+  if(p.age===3){
+    // A suspended anchor and a gaff for hoisting mooring irons out of the forge.
+    g.box(-1.452,1.316,1.204,.098,2.309,.112,pitch)
+    g.beam([-1.539,2.348,1.205],[-.164,2.229,1.207],.065,oak,4)
+    g.beam([-1.449,1.769,1.204],[-.798,2.32,1.205],.054,worn,4)
+    g.beam([-1.446,2.322,1.214],[-1.262,.341,-.978],.024,oak,4)
+    signal(g,p,-1.46,2.326,1.2,1,t)
+    g.push(-.774,2.262,1.209,0,1,0,sin(t*1.528)*.056)
+    g.beam([0,0,0],[0,-.953,0],.032,iron,5)
+    g.box(0,-.527,0,.362,.056,.065,brass)
+    for(const s of both){
+      g.beam([0,-.979,0],[.208*s,-.867,0],.038,iron,4)
+      g.tri([s*.124,-.854,.019],[s*.25,-.737,.019],[s*.214,-.931,.019],steel)
+    }
+    g.pop()
+  }
   // Banded chimney and polygonal furnace.
   g.tube(.73,.851,-.233,.834,.55,1.373,'#56575a',7)
   g.tube(.73,1.67,-.233,.578,.338,.513,stone,7)
@@ -681,7 +844,34 @@ function dock(g,p,t){
     g.tube(s*1.533,.144,z,.093,.102,.848,pitch,6)
     g.tube(s*1.533,.517,z,.124,.124,.116,worn,6)
   }
-  cabin(g,-.684,.284,-.614,1.224,1.18,.825,.678,p,0,'sail')
+  cabin(g,-.684,.284,-.614,1.224,1.18,.825,.678,p,0,p.age>=2?'slate':'sail')
+  if(p.age>=1){
+    for(const s of both){
+      for(const d of both){
+        g.tube(s*1.529,.117,d*1.405,.207,.149,.641,stone,7)
+        g.tube(s*1.529,.423,d*1.405,.159,.144,.105,p.age>=2?iron:oak,7)
+      }
+    }
+  }
+  if(p.age>=2){
+    // Reinforced crane foot, winding drum and a pair of tiered capstans.
+    g.beam([.908,1.651,-.377],[1.394,.334,.31],.057,iron,5)
+    g.beam([.908,1.651,-.377],[.279,.334,.31],.057,iron,5)
+    g.beam([.465,.793,-.233],[1.323,.793,-.233],.105,worn,8)
+    for(const s of both){
+      g.beam([.911+s*.271,.793,-.233],[.911+s*.326,.793,-.233],.25,iron,8)
+      g.box(1.53*s,.706,1.429,.445,.07,.093,oak)
+      g.tube(1.53*s,.721,1.429,.085,.091,.327,iron,6)
+    }
+    strap(g,p,.91,1.561,-.232,.292,.117)
+    strap(g,p,.91,2.394,-.232,.292,.117)
+  }
+  if(p.age===3){
+    g.push(.902,2.431,-.427,PI);signal(g,p,0,0,0,1.137,t);g.pop()
+    awning(g,p,-.707,1.064,.101,1.353,.915,t)
+    lamp(g,1.491,.973,1.401,.929)
+    lamp(g,-1.491,.973,1.401,.929)
+  }
   g.box(.908,1.466,-.368,.214,2.419,.232,pitch)
   g.beam([.907,1.052,-.371],[.93,2.054,.814],.063,oak)
   g.beam([.904,2.523,-.729],[.926,1.995,1.296],.109,worn,4)
@@ -694,16 +884,19 @@ function dock(g,p,t){
   flag(g,-1.013,1.752,-.607,p,t,.743)
 }
 const structures={Hall:longhouse,Lodge:lodge,Yard:yard,Range:range,Watch:watch,Forge:forge,Dock:dock}
-function building(g,e,age,t,low){
+function building(g,e,age,t=0,low=false){
   if(!Object.hasOwn(structures,e.k))return
-  const p=low?team(e.s):{...team(e.s),detail:true},clock=low?1.32:t
+  if(!Number.isInteger(age)||age<0||age>3)age=globalThis.Sim?.buildings?.[e.k]?.age??0
+  const p={...team(e.s),detail:!low,age},clock=low?1.32:t
   if(e.left>0&&e.total>0){
     // Stage the scaffolding from raw floor to timber ribs. Never imply a usable
     // finished landmark until the server says the last tick is complete.
     const progress=Math.max(0,Math.min(1,1-e.left/e.total)),h=.53+progress*1.91
+    if(age)sill(g,p,0,-.071,0,2.89,2.536,.252)
     for(let i=0;i<9;i++)g.box(0,.13,i*.285-1.142,2.8,.208,.264,i%3?oak:worn)
     for(const s of both)for(const z of both){
       g.box(s*1.34,h*.5,z*1.132,.109,h,.109,pitch)
+      if(age>=2)g.box(s*1.34,h*.361,z*1.132,.149,.126,.149,iron)
       g.beam([s*1.34,.208,z*1.148],[-s*1.34,h*.924,z*1.148],.043,worn,4)
       if(progress>.43)g.beam([s*1.34,h*.94,z*1.14],[s*1.34,h+.548,0],.081,oak,4)
     }
@@ -713,6 +906,7 @@ function building(g,e,age,t,low){
       g.quad([-1.411,h+.59,0],[1.417,h+.59,0],[1.417,h*.944,-1.237],[-1.411,h*.944,-1.237],p.cloth)
       g.box(0,h*.438,1.102,2.613,h*.673,.072,oak)
     }
+    if(age===3)signal(g,p,.326,h*.866,-1.131,.942,clock)
     chest(g,-1.12,.24,.65,.445);flag(g,-1.26,h-.076,-.977,p,clock,.699,true);return
   }
   if(e.k==='Hall')longhouse(g,p,age,clock)

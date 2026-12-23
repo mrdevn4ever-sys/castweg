@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { createHash, randomBytes, randomInt } from 'node:crypto'
 import { gzipSync, gunzipSync, createGzip, constants as zlib } from 'node:zlib'
 import { DAY,dayOf,season,newWorld,found,islandList,countOrders,settle,seat,award,succession,eloChange,resetPlayer,live } from './ops/world.mjs'
+import { accountStore } from './ops/accounts.mjs'
 
 const root=fileURLToPath(new URL('./web/',import.meta.url))
 const media={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
@@ -21,6 +22,10 @@ const clampInt=(v,max)=>Number.isInteger(v)&&v>=0&&v<=max?v:fail('Invalid number
 function clean(v) {
   const name=typeof v==='string'?v.trim().replace(/ +/g,' '):''
   if(!/^[a-z0-9][a-z0-9 _-]{1,19}$/i.test(name)) fail('Use 2 to 20 letters, digits, spaces, dashes or underscores.')
+  const text=name.toLowerCase().replace(/[ _-]/g,'').replace(/\d+$/,'').replace(/[013457]/g,v=>({0:'o',1:'i',3:'e',4:'a',5:'s',7:'t'})[v])
+  if(/^(?:castaway)?(?:admin(?:istrator)?|moderator|support|gamemaster|official|system|staff)$/.test(text)||
+    /fuck|cunt|shithead|nigg[ae]r?|faggot|heilhitler|killurself|killyourself/.test(text))
+    fail('Choose a name suitable for other players.')
   return name
 }
 function describe(p) {
@@ -42,12 +47,12 @@ async function staticFile(req,res,path) {
   res.writeHead(200,{'Content-Type':media[extname(file)],'Cache-Control':'no-cache'})
   res.end(req.method==='HEAD'?null:data)
 }
-async function parse(req) {
+async function parse(req,limit=8192) {
   if(req.headers['content-type']?.split(';')[0]!=='application/json') fail('Send JSON.',415)
   let size=0
   const chunks=[]
   for await(const chunk of req) {
-    if((size+=chunk.length)>8192) fail('Request too large.',413)
+    if((size+=chunk.length)>limit) fail('Request too large.',413)
     chunks.push(chunk)
   }
   let body
@@ -60,6 +65,7 @@ export async function createGameServer(options={}) {
   if(!options.sim) await import('./web/sim.js')
   const sim=options.sim||globalThis.Sim, clock=options.clock||Date.now
   const location=options.file||process.env.CASTAWAY_DB||'./data/castaway.sqlite'
+  if(location!==':memory:'&&resolve(location).startsWith(root))throw Error('Use a private database directory outside web/.')
   if(location!==':memory:') mkdirSync(dirname(location),{recursive:true,mode:0o700})
   const db=new DatabaseSync(location)
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=3000;
@@ -67,7 +73,10 @@ export async function createGameServer(options={}) {
     CREATE TABLE IF NOT EXISTS world (id INTEGER PRIMARY KEY, body TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS running (id TEXT PRIMARY KEY, body TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS battles (id TEXT PRIMARY KEY, at INTEGER, replay BLOB NOT NULL);
+    CREATE TABLE IF NOT EXISTS reports (reporter INTEGER,target INTEGER,reason TEXT,name TEXT,at INTEGER,
+      PRIMARY KEY(reporter,target,reason));
     CREATE TABLE IF NOT EXISTS results (uid INTEGER, id TEXT, at INTEGER, body TEXT NOT NULL, PRIMARY KEY(uid,id));
+    CREATE INDEX IF NOT EXISTS result_game ON results(id);
     CREATE INDEX IF NOT EXISTS result_history ON results(uid,at DESC);`)
   const stmt=s=>db.prepare(s)
   const writePlayer=stmt('INSERT OR REPLACE INTO players VALUES (?,?)')
@@ -78,9 +87,9 @@ export async function createGameServer(options={}) {
   const all=new Map(),tokens=new Map(),queue=new Map(),running=new Map(),busy=new Map(),tickets=new Map(),limits=new Map()
   for(const {body} of stmt('SELECT body FROM players').all()) {
     const player=JSON.parse(body)
+    player.blocked??=[]
     all.set(player.id,player);tokens.set(player.secret,player)
   }
-  let next=(stmt('SELECT max(id) AS id FROM players').get().id||0)+1
   const w=JSON.parse(stmt('SELECT body FROM world WHERE id=1').get()?.body||'null')||newWorld(clock())
   const save=p=>writePlayer.run(p.id,JSON.stringify(p))
   const saveWorld=()=>writeWorld.run(JSON.stringify(w))
@@ -89,6 +98,9 @@ export async function createGameServer(options={}) {
     db.exec('BEGIN IMMEDIATE')
     try {run();db.exec('COMMIT')} catch(error) {db.exec('ROLLBACK');throw error}
   }
+  let accounts
+  try{accounts=accountStore({db,clock,transaction,file:location,verify:options.verifyPurchase})}
+  catch(error){db.close();throw error}
   saveWorld()
   const maxGames=options.maxGames??Number(process.env.MAX_GAMES||2)
   if(!Number.isSafeInteger(maxGames)||maxGames<1) throw Error('MAX_GAMES must be a positive integer.')
@@ -110,25 +122,104 @@ export async function createGameServer(options={}) {
       p.lastSeen=clock()
       if(data.name) p.name=clean(data.name)
       save(p)
-      return {token:data.token,me:describe(p)}
+      return {token:data.token,me:describe(p),...accounts.view(p.id)}
     }
     rate('new'+ip,30,60000)
-    const id=next, token=key(32)
-    const p={id,name:data.name?clean(data.name):'Sailor '+id,secret:hash(token),elo:1200,games:0,peak:1200,
-      xp:0,seasonXp:0,wins:0,losses:0,alliance:0,joined:0,canJoin:0,voyages:0,bonuses:[],
-      tasks:[false,false,false],dailyXp:0,orders:2,plays:[],recent:[],drops:[],blockedUntil:0,
-      lastSeen:clock(),seals:[],crests:[]}
-    save(p);tokens.set(p.secret,p);all.set(p.id,p);next++
-    return {token,me:describe(p)}
+    const token=key(32),name=data.name?clean(data.name):null
+    let p
+    transaction(()=>{
+      const id=accounts.register()
+      p={id,name:name||'Sailor '+id,secret:hash(token),elo:1200,games:0,peak:1200,
+        xp:0,seasonXp:0,wins:0,losses:0,alliance:0,joined:0,canJoin:0,voyages:0,bonuses:[],
+        tasks:[false,false,false],dailyXp:0,orders:2,plays:[],recent:[],drops:[],blockedUntil:0,
+        lastSeen:clock(),seals:[],crests:[],blocked:[]}
+      save(p)
+    })
+    tokens.set(p.secret,p);all.set(p.id,p)
+    return {token,me:describe(p),...accounts.view(p.id)}
   }
   function authenticate(token) {
     const p=typeof token==='string' && tokens.get(hash(token))
     if(!p) fail('Sign in again with your saved account.',401)
     return p
   }
+  function invalidate(p) {
+    tokens.delete(p.secret)
+    for(const [ticket,row] of tickets)if(row.uid===p.id)tickets.delete(ticket)
+    const m=busy.get(p.id)
+    if(m){
+      const i=m.ids.indexOf(p.id),stream=m.streams[i]
+      m.streams[i]=null
+      m.off[i]??=clock()
+      stream?.end()
+    }
+  }
+  function recover(code,ip){
+    rate('recover'+ip,12,600000)
+    const token=key(32)
+    let p,fresh
+    transaction(()=>{
+      p=all.get(accounts.recover(code))
+      fresh={...p,secret:hash(token),lastSeen:clock()}
+      save(fresh)
+    })
+    invalidate(p)
+    all.set(p.id,fresh);tokens.set(fresh.secret,fresh)
+    return {token,me:describe(fresh),...accounts.view(fresh.id)}
+  }
+  function removeAccount(p,d){
+    if(d.confirm!=='DELETE')fail('Confirm account deletion.')
+    if(queue.has(p.id)||busy.has(p.id))fail('Finish or cancel your battle first.',409)
+    const world=structuredClone(w),updated=[]
+    for(const g of Object.values(world.crews)){
+      g.members=g.members.filter(id=>id!==p.id)
+      if(g.frozen)g.frozen=g.frozen.filter(id=>id!==p.id)
+      if(g.captain===p.id)g.captain=g.members[0]||0
+      // Retain the spent roster seat without retaining the old identifier.
+      g.used=g.used.map(id=>id===p.id?0:id)
+      delete g.settled[p.id]
+    }
+    transaction(()=>{
+      for(const other of all.values())if(other.id!==p.id&&(other.recent.includes(p.id)||other.blocked.includes(p.id))){
+        const fresh={...other,blocked:other.blocked.filter(id=>id!==p.id),recent:other.recent.filter(id=>id!==p.id)}
+        save(fresh);updated.push(fresh)
+      }
+      writeWorld.run(JSON.stringify(world))
+      accounts.erase(p.id)
+      stmt('DELETE FROM reports WHERE reporter=? OR target=?').run(p.id,p.id)
+      stmt(`UPDATE results SET body=json_remove(json_set(body,'$.opponent','Departed sailor'),'$.opponentId')
+        WHERE uid<>? AND id IN (SELECT id FROM results WHERE uid=?)`).run(p.id,p.id)
+      stmt(`DELETE FROM battles WHERE id IN (SELECT id FROM results WHERE uid=?)
+       AND NOT EXISTS (SELECT 1 FROM results WHERE results.id=battles.id AND uid<>?)`).run(p.id,p.id)
+      stmt('DELETE FROM results WHERE uid=?').run(p.id)
+      stmt('DELETE FROM players WHERE id=?').run(p.id)
+    })
+    Object.assign(w,world)
+    for(const other of updated){all.set(other.id,other);tokens.set(other.secret,other)}
+    invalidate(p)
+    all.delete(p.id)
+    return {ok:true}
+  }
+  const blocked=(p,q)=>p.blocked.includes(q.id)||q.blocked.includes(p.id)
+  function safety(p,d){
+    const target=all.get(d.id)
+    if(!target||d.id===p.id)fail('Choose another player.')
+    if(d.action==='report'){
+      rate('reports'+p.id,15,3600000)
+      if(!['name','abuse','cheating'].includes(d.reason))fail('Choose a report reason.')
+      stmt('INSERT OR REPLACE INTO reports VALUES (?,?,?,?,?)').run(p.id,d.id,d.reason,target.name,clock())
+    }else if(d.action==='block'||d.action==='unblock'){
+      const ids=p.blocked.filter(id=>id!==d.id)
+      if(d.action==='block')ids.push(d.id)
+      if(ids.length>250)fail('Unblock a player to make room.')
+      save({...p,blocked:ids})
+      p.blocked=ids
+    }else fail('Unknown safety action.')
+    return status(p)
+  }
   function info(m,s) {
     if(!m) return null
-    return {id:m.id,mode:m.modes[s],map:m.b.map,side:s,opponent:m.names[1-s],
+    return {id:m.id,mode:m.modes[s],map:m.b.map,side:s,opponent:m.names[1-s],opponentId:m.ids[1-s],
       mission:m.mission,level:m.level,island:m.orders[s]?.island??-1,staked:Boolean(m.orders[1-s])}
   }
   function reserved(group,number) {
@@ -145,7 +236,7 @@ export async function createGameServer(options={}) {
     }))
     const leaders=[...all.values()].filter(v=>v.games>0).sort((a,b)=>b.elo-a.elo||b.games-a.games||a.id-b.id)
       .slice(0,50).map(({id,name,elo,wins,losses,games})=>({id,name,elo,wins,losses,games}))
-    return {me:{...describe(p),orders:p.orders-(q?.order?1:0)},queue:q?.mode||'',code:q?.code||'',expires:q?.expires||0,
+    return {...accounts.view(p.id),me:{...describe(p),orders:p.orders-(q?.order?1:0)},queue:q?.mode||'',code:q?.code||'',expires:q?.expires||0,
       match:m?info(m,m.ids.indexOf(p.id)):null,season:season(w,clock()),islands:islandList(w,g),
       alliances,leaders,history:history.all(p.id).map(x=>JSON.parse(x.body)),report:g?.report||null,
       members:g?.members.map(id=>({id,name:all.get(id).name,elo:all.get(id).elo}))||[]}
@@ -212,6 +303,7 @@ export async function createGameServer(options={}) {
       for(const r of pool) {
         if(r.id===q.id||!queue.has(r.id)) continue
         const t=all.get(r.id), wait=Math.min(now-q.since,now-r.since)
+        if(blocked(p,t))continue
         if(p.alliance && p.alliance===t.alliance) continue
         if((q.order||r.order)&&p.alliance&&t.alliance&&w.crews[p.alliance].chart===w.crews[t.alliance].chart) continue
         if(p.recent.includes(r.id)||t.recent.includes(q.id)) continue
@@ -236,7 +328,7 @@ export async function createGameServer(options={}) {
     } else if(mode==='private') {
       if(d.code) {
         const host=[...queue.values()].find(a=>a.code && a.code===String(d.code))
-        if(!host) fail('Room not found or expired.',404)
+        if(!host||blocked(p,all.get(host.id))) fail('Room not found or expired.',404)
         begin(host,q)
       } else {
         q.expires=now+600000
@@ -331,6 +423,7 @@ export async function createGameServer(options={}) {
   }
   function maintain() {
     const now=clock()
+    accounts.sweep()
     while(dayOf(now)>w.last) {
       const reset=season(w,now).day===28
       for(const m of running.values()) if(m.orders.some(Boolean)||reset&&live(m.modes[0]))
@@ -349,6 +442,7 @@ export async function createGameServer(options={}) {
         saveWorld()
         stmt('DELETE FROM results WHERE at<?').run(now-30*DAY)
         stmt('DELETE FROM battles WHERE at<?').run(now-30*DAY)
+        stmt('DELETE FROM reports WHERE at<?').run(now-30*DAY)
       })
     }
     const s=season(w,now)
@@ -408,11 +502,20 @@ export async function createGameServer(options={}) {
   function route(action,d,ip) {
     maintain()
     if(action==='login') return login(d,ip)
+    if(action==='recover')return recover(d.code,ip)
     const p=authenticate(d.token)
     p.lastSeen=clock()
     if(p.alliance && succession(w.crews[p.alliance],all,p.lastSeen)) saveWorld()
     rate('user'+p.id,35)
     if(action==='status') return status(p)
+    if(action==='home')return accounts.action(p.id,d)
+    if(action==='recovery'){rate('issue'+p.id,6,3600000);return accounts.recovery(p.id)}
+    if(action==='delete')return removeAccount(p,d)
+    if(action==='safety')return safety(p,d)
+    if(action==='purchase'){
+      rate('purchase'+p.id,20,60000)
+      return accounts.purchase(p.id,d.receipt,()=>authenticate(d.token))
+    }
     if(action==='play') {rate('queue'+p.id,12,10000);return play(p,d)}
     if(action==='cancel') {queue.delete(p.id);return status(p)}
     if(action==='alliance') return alliance(p,d)
@@ -477,8 +580,8 @@ export async function createGameServer(options={}) {
       rate('ip'+ip,200)
       if(req.method==='GET'&&path==='/api/events') return events(req,res,url)
       if(req.method!=='POST') fail('Use POST.',405)
-      const data=await parse(req)
-      json(res,route(path.slice(5),data,ip))
+      const data=await parse(req,path==='/api/purchase'?65536:8192)
+      json(res,await route(path.slice(5),data,ip))
     } catch(error) {
       if(!error.status) console.error(error)
       if(!res.headersSent) json(res,{error:error.status?error.message:'Server unavailable.'},error.status||500)
@@ -488,6 +591,7 @@ export async function createGameServer(options={}) {
   const timer=options.manual?null:setInterval(tick,100)
   async function close() {
     clearInterval(timer)
+    accounts.stop()
     const closed=new Promise(done=>server.close(done))
     for(const m of running.values()) {
       snapshot(m)
@@ -497,7 +601,7 @@ export async function createGameServer(options={}) {
     await closed
     db.close()
   }
-  return {server,close,tick}
+  return {server,close,tick,auditPurchases:accounts.sweep}
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   process.umask(0o077)

@@ -431,7 +431,22 @@ function damage(b,u,z,splash=false){
  const study=d.class==='Ranged'&&['Guard','Pike'].includes(z.k)&&has(b,z,'Tall Shields')?2:0
  return Math.max(1,Math.floor((splash?Math.floor(d.damage/2):d.damage)*mult+1e-7)-armor-study)
 }
+// Freeze visibility at the hit. A casualty must not reveal the unseen attacker or
+// leak an opponent that a later observation would never have seen.
+function contact(b,u,z,n){
+ if(n<=0)return
+ const amount=Math.min(z.hp,n)
+ const target={tick:b.t+1,id:z.id,s:z.s,k:z.k,x:z.x,y:z.y,amount,dead:n>=z.hp,era:b.p[z.s]?.age,left:z.left,total:z.total}
+ const source={id:u.id,s:u.s,k:u.k,x:u.x,y:u.y}
+ for(let s=0;s<2;s++)if(sees(b,s,z)){
+  const list=b.contacts[s]
+  list.push({...target,from:sees(b,s,u)?source:null})
+  if(list.length>48)list.shift()
+ }
+}
 function combat(b){
+ b.contacts??=[[],[]]
+ for(const list of b.contacts)while(list.length&&list[0].tick<=b.t-4)list.shift()
  const all=b.units.concat(b.buildings),index=new Map(all.map(u=>[u.id,u])),hits=[]
  const attackers=all.filter(u=>u.hp>0&&!u.left&&def(u).damage>0)
  const targets=attackers.map(u=>choose(b,u,all,index))
@@ -463,6 +478,7 @@ function combat(b){
  for(let [u,z,n] of hits){
   if(z.hp<=0)continue
   if(u.s===2&&buildings[z.k])n=Math.max(0,Math.min(n,z.hp-z.max*.25))
+  contact(b,u,z,n)
   z.hp=money(z.hp-n)
   if(z.k==='Hall'&&b.p[z.s].stats.hallHit<0)b.p[z.s].stats.hallHit=b.t+1
   if(z.hp<=0&&u.s<2){
@@ -580,6 +596,10 @@ function tick(b){
 }
 function view(b,s){
  const pub={t:b.t,map:b.map,end:b.end,fires:b.fires,p:b.p.map((p,i)=>i===s?p:{score:p.score}),units:[],buildings:[],ghosts:[]}
+ if(!b.end){
+  const {kills,ramBeforeHit,...stats}=b.p[s].stats
+  pub.p[s]={...b.p[s],stats}
+ }
  for(const group of ['units','buildings'])for(const u of b[group]){
   if(u.s===s){
    const {path,dest,leash,focus,lock,wait,blocked,...safe}=u
@@ -590,7 +610,7 @@ function view(b,s){
     k==='Tall Shields'&&['Guard','Pike'].includes(u.k)||k==='Long Staves'&&def(u).class==='Ranged'||
     k==='Dry Axles'&&def(u).class==='Siege'||k==='Keel Bands'&&ship(u)||
     k==='Signal Glass'&&!!units[u.k]||k==='Rapid Winch'&&['Sling','Bombard'].includes(u.k)))
-   pub[group].push({id,k,x,y,hp,max,s:side,left,total,wind,owner,cd,upgrades,queue:[]})
+   pub[group].push({id,k,x,y,hp,max,s:side,left,total,wind,owner,cd,upgrades,era:b.p[side]?.age,queue:[]})
   }
  }
  // Expose attack animation only when both endpoints are already visible.
@@ -599,6 +619,7 @@ function view(b,s){
   if((u.wind||u.cd)&&visible.has(u.id)&&visible.has(u.focus))visible.get(u.id).focus=u.focus
  }
  pub.ghosts=Object.values(b.p[s].seen).filter(g=>!pub.buildings.some(e=>e.id===g.id))
+ if(b.contacts?.[s]?.length)pub.impacts=b.contacts[s]
  return JSON.parse(JSON.stringify(pub))
 }
 function bonus(b,s,m){

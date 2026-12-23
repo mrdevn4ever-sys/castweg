@@ -1,0 +1,7 @@
+{
+  "name": "castaway-billing", "private": true,
+  "dependencies": {
+    "@apple/app-store-server-library": "4.0.0",
+    "google-auth-library": "11.4.1"
+  }
+}

@@ -53,6 +53,18 @@ let panel='',detail='',noticeTimer, speed=1,paused=false,acc=0,frame=0,renderTim
 const maps=['Sounding Bay','Split Teeth','Salt Steps','Bell Inlet']
 const journeys=[
  ['The First Fire',0,0,'Capture a fire by 1:30.'],['The Lost Net',2,1,'Train a Pike and kill a Runner.'],['Black Rain',0,1,'Have 100 wood at 3:30.'],['Horns in the Dark',1,1,'Kill the first two boars. Lose no building.'],['The Narrow Way',1,2,'Stop a Ram before it damages the Hall.'],['Keel Marks',3,2,'Hold the flooded Shoal for 30 seconds.'],['Under Stone',2,2,'Destroy the enemy Hall.'],['Last Safe Water',3,3,'Win while holding all three fires.']]
+const tale=[
+ ['I counted twenty hands in the surf. The next wave took two. If anyone else got clear of the wreck, a fire on the Ridge will bring them in.','At dusk a boy walked down from the Ridge. He had carried the ship’s bell ashore. The bronze had split from lip to crown.'],
+ ['The boy knows a fishing ground behind Salt Steps. A fast crew is stripping the nets before we can reach them. Put pikes between the raiders and our boats.','The first catch fed every house. In the last net we found a brass plate marked with a channel through the islands.'],
+ ['The plate shows a way out of the bay. The rain is coming in sideways. Set wood aside before the squall turns the pine cut into a river.','The last roof held. Half a mile out, someone answered our signal with a lantern. Then the light went under.'],
+ ['Wreckage washed into Split Teeth overnight. Wild boars have the scent of the cargo. Guard the timber yards until we get the crates ashore.','Beneath a layer of salt pork lay the charts of a pilot who had sounded every inlet except one.'],
+ ['The only dry road to the pilot’s house is wide enough for a ram. Break the wheels before they reach the Hall.','The pilot was alive. “There are ships in the inlet,” she said. “At high tide you can see their masts above the rocks.”'],
+ ['At low water the shoal is a footpath. At high water it is the only way through. Get a ship over it and hold the channel.','Seven stranded ships signalled back. The pilot cut seven marks in the rail and asked for a light on the cliff at Salt Steps.'],
+ ['A stone garrison sells passage at Salt Steps. Take its Hall and the light on the cliff will be ours to tend.','With the cliff in our hands we could see why the ships had stopped. From the inlet, the safe passage and the reef looked exactly alike.'],
+ ['Three lights in line will lead them home. Hold the Ridge, the Cut and the Shoal together. The pilot has taken the first ship out.','One by one the seven keels cleared the reef. We had spent all winter trying to get off this island. Now we were counting the people coming to stay.']
+]
+const badges=['Hemp flag','Pebble frame','Gull stamp','Fog paint','Hook pin','Reed mat','Log rack','White rope','Drift sign','Shore title','Moss lamp','Clay pot','Drift bench','Rope arch','Sail patch','Net fence','Reed awning','Oar crest','Hull finish','Bell stand']
+const badgeIcons=['flag','stone','arrow','eye','anchor','food','wood','time','list','chart','fire','build','hall','hold','ship','food','hall','swords','iron','up']
 const levels=['Guide','Easy','Standard','Hard']
 const unlocked=()=>online&&connected?status.me.voyages:progress.voyages
 const me=()=>online&&connected?status.me:null
@@ -60,7 +72,7 @@ let practiceMap=0,difficulty=1,picked=8
 const coast=globalThis.Coast
 prefs.music??=true
 function audioInit(){coast?.unlock()}
-function sound(type){coast?.cue(type)}
+function sound(type,pan,gain){coast?.cue(type,pan,gain)}
 function syncAudio(){
  coast?.configure({music:prefs.music,sound:prefs.sound,low:prefs.low,
   scene:document.hidden?'hidden':tour?(tourNight?'night':'battle'):!b?'menu':paused||b.end?'paused':Sim.storm(b.t)?'storm':Sim.night(b.t)?'night':'battle'})
@@ -86,9 +98,27 @@ function eventSounds(p,all){
   if(p.age>previousSound.age)sound('age')
   if(f.some((s,i)=>s===side&&s!==previousSound.f[i]))sound('capture')
   if(all.length>previousSound.n)sound('train')
-  if(hp<previousSound.hp)sound('impact')
+  const wounds=(b.impacts||[]).filter(x=>x.tick>previousSound.t)
+  const pan=u=>clamp((u.x-cam.x)*cam.z*1.6/W,-1,1)
+  const gain=u=>clamp(1.05-Math.hypot(u.x-cam.x,u.y-cam.y)*cam.z/W,.22,1)
+  // Mix the strongest audible hits first. Never reconstruct a hidden source.
+  const near=wounds.sort((a,z)=>(z.amount+40*z.dead)*gain(z)-(a.amount+40*a.dead)*gain(a)).slice(0,3)
+  for(const hit of near){
+   const structure=Sim.buildings[hit.k],ship=Sim.units[hit.k]?.class==='Ship'
+   const kind=hit.from?.k
+   const cue=structure&&hit.dead?'collapse':ship&&hit.dead?'splash':kind==='Ram'?'ram':
+    structure||ship?'timber':hit.dead?'flesh':hit.k==='Guard'?'shield':['Pike','Axe','Bolt'].includes(hit.k)?'steel':'flesh'
+   sound(cue,pan(hit),gain(hit)*Math.min(1,.51+hit.amount/51)/Math.sqrt(near.length))
+   if(hit.dead&&(ship||structure))sound('timber',pan(hit),.55*gain(hit))
+  }
+  const armed=[...b.units,...b.buildings].filter(u=>u.wind&&u.focus&&!previousSound.winding.has(u.id)).sort((a,z)=>gain(z)-gain(a)).slice(0,2)
+  for(const u of armed){
+   const release=u.k==='Bombard'?'cannon':['Bow','Bolt','Watch','Cutter'].includes(u.k)?'bow':u.k==='Sling'?'timber':'swish'
+   sound(release,pan(u),.74*gain(u))
+  }
+  if(prefs.haptic&&near.some(u=>u.s===side&&(u.dead||u.amount>=35)&&gain(u)>.5))globalThis.navigator?.vibrate?.(22)
  }
- previousSound={f,age:p.age,n:all.length,hp,t:b.t}
+ previousSound={f,age:p.age,n:all.length,hp,t:b.t,winding:new Set([...b.units,...b.buildings].filter(u=>u.wind).map(u=>u.id))}
 }
 function toast(s){clearTimeout(noticeTimer);$('notice').hidden=false;$('notice').textContent=s;noticeTimer=setTimeout(()=>$('notice').hidden=true,2450)}
 function change(id,html){let el=$(id);if(el.__last!==html){el.innerHTML=html;el.__last=html}}
@@ -107,6 +137,7 @@ function show(key,title,html,caption='The Broken Bell',lock=false){
 }
 function hide(){
  if(panel==='queue'||panel==='result')return
+ if(panel==='code'||panel==='recover')$('content').innerHTML=''
  panel='';$('overlay').hidden=true;paused=false;frame=performance.now();refreshMenu()
 }
 function dismiss(){panel='';hide()}
@@ -116,16 +147,38 @@ function apply(){
  change('mute',icon(prefs.music||prefs.sound?'audio':'mute'))
  $('mute').setAttribute?.('aria-pressed',String(!prefs.music&&!prefs.sound))
 }
+function earnedBadges(){
+ const p=me()
+ return p?Math.min(20,Math.floor(p.seasonXp/100)):0
+}
+function earnedTitle(){
+ const pick=prefs.badge
+ if(pick==='master'&&(me()||progress).bonuses.length===8)return 'Pilot of the Sound'
+ if(pick==='restored'&&home.done.length===19)return 'Keeper of the Light'
+ if(Number.isInteger(pick)&&pick>=0&&pick<earnedBadges())return badges[pick]
+ return ''
+}
+function badgeIcon(){
+ const title=earnedTitle()
+ return title?badgeIcons[badges.indexOf(title)]||'fire':'anchor'
+}
+function insignia(){
+ const pick=(name,id,icon)=>line('equip:'+id,name,'Local profile • appearance only',icon,prefs.badge===id?'WORN':'WEAR')
+ show('insignia','Captain’s marks',pick('Standard anchor','plain','anchor')+
+  ((me()||progress).bonuses.length===8?pick('Pilot of the Sound','master','chart'):para('Win all eight brass seals for Pilot of the Sound.'))+
+  (home.done.length===19?pick('Keeper of the Light','restored','fire'):para('Restore all 19 harbor works for Keeper of the Light.'))+
+  (me()?heading('This season')+badges.slice(0,earnedBadges()).map((name,i)=>pick(name,i,badgeIcons[i])).join('')+para('Earn a new mark every 100 XP during the season.'):'')+btn('profile','Back','arrow'),'Profile decorations')
+}
 function refreshMenu(){
  syncAudio()
  if(b)return
  change('resumeSlot',checkpoint?btn('resume','Continue · '+maps[checkpoint.raw.map]+' · '+clock(checkpoint.raw.t/10),'time'):'')
  let user=me()
- change('identity',icon('anchor')+`<span><b>${esc(user?.name||'Harbor captain')}</b><small>${user?'Rating '+user.elo:'Local profile'}</small></span>`)
+ change('identity',icon(badgeIcon())+`<span><b>${esc(user?.name||'Harbor captain')}</b><small>${earnedTitle()||(user?'Rating '+user.elo:'Local profile')}</small></span>`)
  $('caption').textContent=user?'Online   /   Season day '+status.season.day:'Solo   /   Sounding Bay'
 }
 function landing(){
- $('battle').hidden=true;$('harbor').hidden=false;Harbor.advance(home);save('home',home)
+ $('battle').hidden=true;$('harbor').hidden=false;stepHome()
  document.querySelector('[data-action="guide"]').innerHTML=icon('book')
  document.querySelector('[data-action="settings"]').innerHTML=icon('settings')
  document.querySelector('[data-action="sail"]').innerHTML=icon('ship')+'Set sail'
@@ -144,18 +197,40 @@ function showGuide(){
  Object.values(Sim.units).filter(d=>d.k!=='Worker').map(d=>box(`<b>${d.k}</b> · ${d.class} · ${d.hp} HP · ${d.armor} armor<br><small>${d.damage} damage every ${d.interval}s · range ${d.range} · ${d.producer}</small><br><em>${Object.entries(d.bonus).map(([k,v])=>'×'+v+' '+k).join(' · ')}</em>`)).join(''),'Captain’s reference')
 }
 function settings(){
- show('settings','Settings',[['music','Music and coast ambience'],['sound','Audio cues'],['tips','Tactical guidance'],['left','Left-handed controls'],['low','Reduced effects'],['big','Larger menu text']].map(([k,t])=>line('pref:'+k,t,'','settings',prefs[k]?'ON':'OFF',prefs[k]?'on':'')).join('')+para('Preferences and harbor progress stay on this device. Clearing browser storage removes local saves and the guest key.'))
+ show('settings','Settings',[['music','Music and coast ambience'],['sound','Audio cues'],['haptic','Impact vibration on supported devices'],['tips','Tactical guidance'],['left','Left-handed controls'],['low','Reduced effects'],['big','Larger menu text']].map(([k,t])=>line('pref:'+k,t,'','settings',prefs[k]?'ON':'OFF',prefs[k]?'on':'')).join('')+para('Solo saves and settings stay on this device. The online harbor syncs to your account. Store a recovery code before clearing your data.'))
 }
 function showSail(){
  const n=Math.min(7,unlocked()||0)
- show('sail','Choose a landing',line('voyage:'+n,journeys[n][0],journeys[n][3],'ship','PLAY','on')+
+ show('sail','Choose a landing',(unlocked()>=8?line('ending','Seven ships home','Read the last entry in the log.','book','READ','on'):
+  box(tale[n][0])+line('voyage:'+n,journeys[n][0],journeys[n][3],'ship','PLAY','on'))+
  grid(line('voyages','Voyages','Eight solo challenges','book')+line('multiplayer','Multiplayer','Ranked or private duel','swords'))+
  heading('Practice')+para('No rating changes. Practice on this device with adjustable speed.')+row(
  `<select aria-label="Battlefield" id="practiceMap">${maps.map((m,i)=>`<option value="${i}" ${i===practiceMap?'selected':''}>${m}</option>`).join('')}</select><select aria-label="Difficulty" id="difficulty">${levels.map((l,i)=>`<option value="${i}" ${i===difficulty?'selected':''}>${l}</option>`).join('')}</select>`+btn('practice','Practice','arrow','major'),'stretch')+row(btn('guide','Field manual','book'),'stretch'),'Solo & online')
 }
 function voyages(){
  let cleared=unlocked()||0, stars=me()?.bonuses||progress.bonuses
- show('voyages','Voyages',para('Win to unlock the next island. Complete the optional objective during a win to earn a brass seal.')+journeys.map(([k,map,l,desc],i)=>line('voyage:'+i,(i+1)+'. '+k,maps[map]+' • '+levels[l]+'<br>'+desc,i<=cleared?'ship':'hold',stars.includes(i)?'SEAL':i<cleared?'WON':i===cleared?'PLAY':'LOCKED',i===cleared?'on':'',i>cleared)).join(''),cleared+' of 8 cleared')
+ show('voyages','Voyages',(cleared===8?line('ending','Seven ships home','Epilogue','book','READ','on'):box(tale[cleared][0]))+(cleared?btn('journal','Captain’s journal','book'):'')+para('Win to unlock the next island. Complete the optional objective during a win to earn a brass seal.')+journeys.map(([k,map,l,desc],i)=>line('voyage:'+i,(i+1)+'. '+k,maps[map]+' • '+levels[l]+'<br>'+desc,i<=cleared?'ship':'hold',stars.includes(i)?'SEAL':i<cleared?'WON':i===cleared?'PLAY':'LOCKED',i===cleared?'on':'',i>cleared)).join(''),cleared+' of 8 cleared')
+}
+function journal(){
+ show('journal','Captain’s journal',tale.slice(0,unlocked()).map(([a,z],i)=>heading((i+1)+' · '+journeys[i][0])+para(a)+box(z)).join('')+
+ (unlocked()===8?btn('ending','Seven ships home','book','major'):btn('voyages','Continue','ship','major')),'Entries recovered   /   '+unlocked()+' of 8')
+}
+function epilogue(){
+ if(unlocked()<8)return
+ const seals=(me()||progress).bonuses.length
+ sound('bell')
+ show('ending','Seven ships home','<div class="homecoming">'+icon('ship')+'<strong>Bell Inlet</strong><span>First light · Spring</span></div>'+
+ para('The pilot hung the broken bell over the quay. When she struck it, the sound barely reached the last house.')+
+ para('Then the first ship answered. Then the second. By the time the seventh bell rang, everyone was on the shore.')+
+ box('“Put us on your chart,” the boy told her. “What shall I call this place?” she asked. He was already running to help with the lines.')+
+ heading('The end of The Broken Bell')+para('Eight voyages complete · '+seals+' brass seals · '+home.done.length+' of 19 harbor works restored.')+
+ (seals===8?line('insignia','Pilot of the Sound','All eight brass seals recovered. Wear your new mark.','chart','EQUIP'):para('Replay a voyage to recover its brass seal. Eight seals unlock the Pilot of the Sound mark.'))+
+ row(btn('home','Harbor','anchor','major')+btn('voyages','Voyages','book')+btn('credits','Credits'),'stretch'),'The last log entry')
+}
+function credits(){
+ show('credits','Castaway',heading('The Broken Bell')+para('Original world, combat, music, 3D figures and art direction by the Castaway project. Built with JavaScript, WebGL 2 and Web Audio. Mobile packaging uses Capacitor.')+
+ heading('Typesetting')+para('Barlow Condensed, DM Sans and DM Mono. SIL Open Font License. License texts accompany the game files.')+
+ row(btn('profile','Profile','anchor')+btn('guide','Field manual','book')),'Production credits')
 }
 function crewRows(w,local){
  const p=local?null:b.p[side],rates=local?Harbor.rates(home):[.8,.7,.5,.4].map((v,i)=>v*w[i])
@@ -170,23 +245,92 @@ function crew(){
  const local=!b,w=local?home.w:b.p[side].workers
  show('crew','Assign workers',para('Use − to release a worker, then + to assign them to a new job.')+crewRows(w,local)+(local&&home.done.includes(0)?grid([0,1].map(i=>row(btn('storePreset:'+i,'Save '+(i+1))+btn('preset:'+i,'Load '+(i+1),'','',!home.presets[i]))).join('')):'')+row(btn(local?'home':'close','Done','arrow','major'),'stretch'),local?'Harbor production':'Landing economy')
 }
+let account='',anchorTime=0,anchorTick=0,homeSequence=0,requestSerial=0,requests=Promise.resolve()
+const store=globalThis.Payments
+let catalog=[]
+function syncHome(data,serial){
+ if(!data.home||!data.accountId||serial<homeSequence)return
+ if(account&&account!==data.accountId)return
+ const opening=!account
+ homeSequence=serial
+ account=data.accountId
+ home=JSON.parse(JSON.stringify(data.home))
+ anchorTime=home.time;anchorTick=performance.now()
+ if(opening&&!b){
+  if(panel==='home'||panel==='crew'||panel==='testOffers'||panel==='confirmTrial')harbor()
+  if(tour)tourScene()
+ }
+}
+function stepHome(){
+ if(account)Harbor.advance(home,anchorTime+Math.max(0,Math.floor(performance.now()-anchorTick)))
+ else{Harbor.advance(home);save('home',home)}
+}
+async function harborAction(data){
+ const identity=account
+ if(!identity)throw Error('Open your online harbor first.')
+ const next=requests.then(async()=>{
+  if(identity!==account)throw Error('Account changed.')
+  return api('home',data)
+ })
+ requests=next.catch(()=>{})
+ return next
+}
+function dropSession(){
+ store?.disconnect()
+ clearTimeout(pollId);stream?.close();stream=null
+ connected=false;status=null;account='';catalog=[]
+ token='';save(guestKey,'');home=load('home',Harbor.create())
+ homeSequence=++requestSerial
+}
+function canBuy(){
+ return account&&me()&&store?.available()&&status.stores?.includes(globalThis.Capacitor?.getPlatform?.())
+}
+async function deliverReceipt(receipt){
+ const result=await api('purchase',{receipt})
+ if(!result.verified||result.accountId!==account)throw Error('Check unfinished purchases to verify.')
+ if(panel==='home')harbor()
+ if(panel==='testOffers')testOffers()
+ return result
+}
+async function checkout(item){
+ if(!canBuy())return
+ const result=item?await store.buy(item.sku,account,deliverReceipt):await store.restore(account,deliverReceipt)
+ if(!b&&(panel==='checkout'||panel==='testOffers'))testOffers()
+ const last=store.lastStatus
+ toast(result.length?(result.some(r=>r.revoked)?'Store reversal applied.':'Harbor services updated.'):
+   item&&last==='pending'?'Pending store approval.':item&&last==='cancelled'?'Purchase cancelled.':'No unfinished purchases.')
+}
+async function openStore(){
+ catalog=[]
+ testOffers()
+ if(!canBuy())return
+ const id=account
+ const items=await store.catalog()
+ if(id!==account)return
+ catalog=items
+ if(panel==='testOffers')testOffers()
+}
 const offers=[
  ['hands','Extra Hands','1.99','Start a second project. Both projects share the same labor budget.'],
  ['quick','Quick Rigging','1.99','Finish 1.15 hours of work per hour across all projects.'],
  ['nets','Full Nets','1.99','Gather 15% more of every material. Storage stays at 2,400.'],
- ['set','Harbor Set','4.99','Try all three services. Extra time stacks, rates never multiply.']
+ ['set','Harbor Set','4.99','Combine all three services. Extra time stacks, rates never multiply.']
 ]
 function testOffers(){
- Harbor.advance(home)
- const z=home.boost
- const active=offers.slice(0,3).filter(([k])=>z[k]>home.time)
- const remain=active.map(([k,label])=>box('<b>'+label+'</b> · '+duration((z[k]-home.time)/1000)+' left')).join('')
- show('testOffers','Harbor services',para('Free local test. No payment or subscription. Prices below are proposed US store prices. Each test adds seven days on this device. Duels and War Orders always use the same rules for everyone.')+
- remain+offers.map(([k,title,price,desc])=>line('try:'+k,title+' · $'+price,desc,'time','TRY FREE')).join('')+
- row(btn('home','Back to harbor','anchor','major'),'stretch'),'Development build   /   No charges')
+ stepHome()
+ const z=home.boost,shop=canBuy()
+ const remain=offers.slice(0,3).filter(([k])=>z[k]>home.time).map(([k,label])=>box('<b>'+label+'</b> · '+duration((z[k]-home.time)/1000)+' left')).join('')
+ const intro=account?shop?'One purchase adds seven days. Your store shows the final price before payment.':'Purchases require a store-enabled mobile app and server. You can earn every project through play.':'Solo simulation. No payment or subscription. Try seven days on this device. These services do not transfer online.'
+ const products=offers.map(([k,title,price,desc])=>{
+  const item=catalog.find(x=>x.sku.endsWith('.'+k+'7'))
+  return line(account?'buy:'+k:'try:'+k,title,desc,'time',account?item?esc(item.price):'OFFLINE':'TRY FREE','',!!account&&!item)
+ }).join('')
+ show('testOffers','Harbor services',para(intro)+para('At most 15% faster gathering and 15% more total building work. No combat bonuses, extra War Orders or automatic renewal.')+remain+products+
+ (shop?row(btn('restore','Check unfinished purchases')+btn('testOffers','Refresh prices')):'')+
+ row(btn('home','Back to harbor','anchor','major'),'stretch'),account?'Online account   /   7 days':'Solo   /   No charges')
 }
 function harbor(){
- Harbor.advance(home);save('home',home)
+ stepHome()
  const z=home.boost,jobs=[home.active,home.second,home.paused].filter(Boolean),taken=jobs.map(j=>j.id)
  const split=z.hands>home.time
  const on=split||z.quick>home.time||z.nets>home.time
@@ -203,17 +347,21 @@ function harbor(){
   let req=d.req.filter(x=>!home.done.includes(x)&&!home.plan.includes(x)&&!taken.includes(x))
   return line('plan:'+d.id,d.k,cost(d.cost,home.res)+(req.length?'Needs '+req.map(x=>Harbor.projects[x].k).join(', '):d.desc)+' · '+duration(d.ms/1000),'build',req.length?'':((!home.active||split&&!home.second)&&Harbor.afford(home,d.id)?'BUILD':'PLAN'),'',Boolean(req.length||d.id===19&&home.time<home.feast))
  }).join(''))
+ if(home.done.length===19)body+=line('insignia','Keeper of the Light','All works restored. Light the quay again with a Lantern Feast.','fire','WEAR')
  if(home.done.length)body+=heading('Completed')+para(home.done.map(i=>Harbor.projects[i].k).join(' · '))
- body+=line('testOffers','Harbor services',on?'Local boosts active. View remaining time.':'Try speed, split construction and gathering for free.','time','TEST')
+ body+=line('testOffers','Harbor services',on?'View remaining time.':'Construction, gathering and an extra work queue.','time',account?'OPEN':'SOLO')
  show('home',Sim.ages[Harbor.age(home)].k+' harbor',body,'Home island   /   '+home.done.length+' restored')
  const map=$('harborMap')
  if(map)Art.harbor(map.getContext('2d'),home)
 }
 async function api(path,data={}){
+ const serial=++requestSerial,key=token
  const ac=new AbortController(),handle=setTimeout(()=>ac.abort(),10000)
  try{
   const r=await fetch(apiRoot+'/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,...data}),signal:ac.signal})
   const payload=await r.json();if(!r.ok)throw Error(payload.error||'Server unavailable.')
+  if(key!==token)throw Error('Your session changed.')
+  if(path!=='recover'&&path!=='login')syncHome(payload,serial)
   return payload
  }finally{clearTimeout(handle)}
 }
@@ -225,14 +373,15 @@ async function login(name){
   const data=await api('login',name?{name}:{})
   token=data.token;save(guestKey,token);status=await api('status');connected=true
   refreshMenu()
+  if(canBuy()&&!name)store.restore(account,deliverReceipt).catch(()=>toast('Check unfinished purchases in Harbor services.'))
   if(!b&&(status.match||status.queue))await acceptStatus(status)
   if(name)profile()
- }catch(e){if(!name)connected=false;toast(e.message||'Server unavailable.')}finally{joining=false}
+ }catch(e){if(!name){connected=false;refreshMenu()}toast(e.message||'Server unavailable.')}finally{joining=false}
 }
 function unavailable(){
  if(me())return false
  show('offline','Solo edition',para(online?'Connection unavailable. Retry to reach the game server.':'This file plays solo. Open the address of a running Castaway server for live duels, war charts and alliances.')+
- row((online?btn('login','Retry','arrow'):'')+btn('sail','Play solo','ship','major'),'stretch'),'Local play')
+ row((online?btn('login','Retry','arrow')+btn('recover','Recover account'):'')+btn('sail','Play solo','ship','major'),'stretch'),'Local play')
  return true
 }
 function multiplayer(){
@@ -240,7 +389,7 @@ function multiplayer(){
  show('multi','Multiplayer',line('ranked','Ranked match','Equal starting resources and roster. Find a live rival.','swords','PLAY','on')+line('chart','Conquest','Commit a War Order to an island.','chart')+
  heading('Private duel')+row(`<select id="roomMap" aria-label="Map">${maps.map((m,i)=>`<option value="${i}">${m}</option>`).join('')}</select>`+btn('room','Create room','flag'),'stretch')+
  row('<input id="roomCode" maxlength="6" placeholder="Six-digit code" inputmode="numeric" aria-label="Room code">'+btn('joinRoom','Join','arrow','major'))+
- heading('Rankings')+(status.leaders.length?status.leaders.map((l,i)=>box(`<b>${i+1}. ${esc(l.name)}</b> · ${l.elo} rating · ${l.wins} wins`)).join(''):para('No ranked results yet.')),'Rating '+me().elo+'  /  '+me().games+' matches')
+ heading('Rankings')+(status.leaders.length?status.leaders.map((l,i)=>box(`<b>${i+1}. ${esc(l.name)}</b> · ${l.elo} rating · ${l.wins} wins`+safety(l.id))).join(''):para('No ranked results yet.')),'Rating '+me().elo+'  /  '+me().games+' matches')
 }
 async function play(o){
  if(joining||b)return
@@ -303,7 +452,7 @@ function alliance(){
  const mine=status.alliances.find(a=>a.id===me().alliance)
  let s=mine?box(`<b>${esc(mine.name)}</b> · ${mine.members} / 24 members<br>${mine.practice?'Reserve chart':'War chart'} · ${mine.standing} standing · ${mine.orders} orders left`)+
  row(btn('chart','War chart','chart','major')+btn('leaveAsk','Leave alliance','','danger'))+
- heading('Crew')+(status.members||[]).map(u=>box(esc(u.name)+(u.id===mine.captain?' • Captain':'')+' · '+u.elo)).join(''):
+ heading('Crew')+(status.members||[]).map(u=>box(esc(u.name)+(u.id===mine.captain?' • Captain':'')+' · '+u.elo+safety(u.id))).join(''):
  para('Join a crew or found your own. War Orders unlock after 24 hours.')+row('<input aria-label="Alliance name" id="newCrew" maxlength="20" placeholder="Alliance name">'+btn('createCrew','Found','flag','major'))
  show('alliance','Alliance',s+heading('Crews')+(status.alliances.filter(a=>a.members>0).map(a=>line('joinCrew:'+a.id,esc(a.name),a.members+' / 24 members · '+a.standing+' standing','flag',mine?'':'JOIN','',!!mine||a.members>=24)).join('')||para('There are no other crews yet.')),'Season '+status.season.number)
 }
@@ -326,23 +475,46 @@ function chart(){
  (prior.changes.map(v=>box('<b>'+esc(islands[v.island].name)+'</b> · '+(v.owner===group?.id?'Your crew':v.owner?esc(status.alliances.find(c=>c.id===v.owner)?.name||'Rival'):'Neutral')+' · '+(v.scores.find(k=>k.id===group?.id)?.points||0)+' influence from your crew')).join('')||para('No contested islands.')):''
  show('chart','War chart',graph+'</svg>'+detail+(group?row(btn('war','Spend order','swords','major',!a.legal||!me().orders||!status.season.open)+(group.captain===me().id?btn('pin','Pin','flag','',!a.legal):'')+btn('alliance','Alliance'))+para((group.practice?'Practice chart • Neutral islands defend with 6 influence. ':'')+'Your orders '+me().orders+'/2. Crew orders '+group.orders+'/12. '+(group.pin>=0?'Pin at '+esc(islands[group.pin]?.name):'')):btn('alliance','Join a crew','flag','major'))+para('Start at your Haven. Take Strands, Ports and Beacons to reach the Eye. Wins add 3 influence, draws add 1. Highest total takes the island at midnight UTC. Ties retain the previous owner.')+report,'Day '+status.season.day+' of 28')
 }
+function safety(id){
+ const p=me()
+ if(!p||!id||id===p.id)return ''
+ return btn('safety:'+id,'Player options','hold')
+}
+function safetyPanel(id){
+ const blocked=me().blocked.includes(id)
+ const name=[...status.leaders,...status.members].find(x=>x.id===id)?.name||status.history.find(x=>x.opponentId===id)?.opponent||'Player '+id
+ show('safety',esc(name),para('Blocking prevents new duels with this player. They can still appear in rankings and alliance records.')+
+ btn((blocked?'unblock:':'block:')+id,blocked?'Unblock player':'Block player','hold')+
+ heading('Report to the server team')+para('Choose a reason and confirm to send this player’s ID and display name with your report.')+
+ ['name','abuse','cheating'].map((k,i)=>line('reportAsk:'+id+':'+k,['Inappropriate name','Abuse','Suspected cheating'][i],'','flag','REVIEW')).join(''),'Player options')
+}
+function access(){
+ if(!me())return
+ show('access','Account and recovery',para('This device signs in automatically. A recovery code gives access to your online account, including your harbor. Keep it somewhere private.')+
+ line('issueAsk','Create a recovery code','One use · expires in 180 days','hold','CREATE')+
+ line('recover','Move an account here','Enter a saved recovery code','arrow','RECOVER')+
+ heading('Blocked players')+(me().blocked.map(id=>line('safety:'+id,'Player '+id,'Hidden from matchmaking','hold','MANAGE')).join('')||para('No blocked players.'))+
+ heading('Remove account')+btn('deleteAsk','Delete online account','','danger'),'Online  /  Player '+me().id)
+}
 function profile(){
  const p=me()
  show('profile',esc(p?.name||'Harbor captain'),box(`<b>${p?'Rating '+p.elo:'Solo record'}</b> · ${(p||progress).wins} wins · ${(p||progress).losses} losses<br>${unlocked()} voyages cleared`)+
  (p?row(`<input aria-label="Name" maxlength="18" id="newName" value="${esc(p.name)}">`+btn('rename','Rename')):para('Guest explorer. Solo results stay in this browser.'))+
  (p?.crests?.length?heading('Chart crests')+para(p.crests.map(c=>'Season '+c.season+' · Place '+c.place).join(' / ')):'')+
  (p?.seals?.length?heading('Final ratings')+para(p.seals.join(' · ')):'')+
+ (p?line('access','Account and recovery','Recovery code, blocked players and deletion','hold','OPEN'):online?row(btn('recover','Recover account')+btn('login','Reconnect')):'')+
+ row(btn('insignia','Captain’s marks','flag')+btn('credits','Credits'))+
  heading('Captain’s records')+row(btn('log','Logbook','list')+btn('settings','Settings','settings')),'Your profile')
 }
 function logbook(){
  const p=me(),record=[...(status?.history||[]),...progress.history].sort((a,b)=>b.at-a.at)
  let s=''
  if(p){
-  const gifts=['Hemp flag','Pebble frame','Gull stamp','Fog paint','Hook pin','Reed mat','Log rack','White rope','Drift sign','Shore title','Moss lamp','Clay pot','Drift bench','Rope arch','Sail patch','Net fence','Reed awning','Oar crest','Hull finish','Bell stand']
+  const gifts=badges
   const tier=Math.min(20,Math.floor(p.seasonXp/100))
   s=box(`Tier ${tier} of 20 · ${p.seasonXp} XP ${meter(p.seasonXp,2000)}${tier<20?'Next • '+gifts[tier]:'All rewards earned'}`)+heading('Daily tasks')+['Complete a public duel or voyage','Hold two fires for ten seconds','Train units of two combat classes'].map((task,i)=>para((p.tasks[i]?'✓  ':'+20 XP   ')+task)).join('')+heading('Unlocked')+para(gifts.slice(0,tier).join(' · ')||'Earn 100 XP to unlock a Hemp flag.')
  }
- show('log','Logbook',s+heading('Battle history')+(record.map(x=>line('replay:'+x.id,esc(maps[x.map])+' • '+esc(x.reason),(x.winner===-1?'Draw':x.winner===x.side?'Victory':'Defeat')+' · '+x.score[x.side]+' to '+x.score[1-x.side]+' · '+esc(x.opponent),'eye','REPLAY')).join('')||para('Finish your first landing to record its orders.')),'The Broken Bell')
+ show('log','Logbook',s+heading('Battle history')+(record.map(x=>line('replay:'+x.id,esc(maps[x.map])+' • '+esc(x.reason),(x.winner===-1?'Draw':x.winner===x.side?'Victory':'Defeat')+' · '+x.score[x.side]+' to '+x.score[1-x.side]+' · '+esc(x.opponent),'eye','REPLAY')+safety(x.opponentId)).join('')||para('Finish your first landing to record its orders.')),'The Broken Bell')
 }
 async function runReplay(id){
  const data=progress.history.find(e=>e.id===id)||await api('replay',{id})
@@ -390,6 +562,9 @@ function finish(){
  box(`<b>${esc(reason)} • ${clock(b.t/10)}</b> · <em>${scores[side]} to ${scores[1-side]}</em><br>${maps[b.map]} · ${esc(match.opponent)}`)+
  (results?para(`+${results.xp} XP · ${results.elo>=0?'+':''}${results.elo} rating · ${results.influence} influence`):'')+
  (bonus?para('Brass seal earned.'):'')+
+ (match.mode==='voyage'&&!replay?(win?box(tale[match.mission][1])+
+  row(match.mission===7?btn('finale','Seven ships home','book','major'):btn('nextVoyage','Continue · '+journeys[match.mission+1][0],'ship','major'),'stretch'):
+  box(tale[match.mission][0])+btn('retryVoyage','Try again','ship','major')):'')+
  (stat?para('Time held • '+b.fires.map((f,i)=>f.k+' '+clock(stat.held[i])).join(' / ')):'')+
  row(btn('exit','Return home','anchor','major')+btn('afterLog','Logbook','book'),'stretch'),'After action',true)
 }
@@ -426,12 +601,13 @@ const lookouts=[
  ['Village',15,17.5,38,.46,.78],
  ['Hall',8.9,15.4,15,-.33,.63],
  ['Fields',22,16,20,.52,.72],
- ['Shore',15,29.6,28,.32,.53]
+ ['Shore',15,29.6,28,.32,.53],
+ ['Scout',11.55,21.57,6.45,1.13,.39]
 ]
 function visit(n){
  tourCamera=n
  const [,x,y,width,yaw,pitch]=lookouts[n]
- Object.assign(cam,{x,y,yaw,pitch,z:Math.max(W/width,H/(width*.92))})
+ Object.assign(cam,{x,y,yaw,pitch,height:n===4?1.65:.72,z:Math.max(W/width,H/(width*.92))})
  bound()
  change('tourViews',lookouts.map(([name],i)=>btn('visit:'+i,name,'',i===n?'on':'')).join(''))
 }
@@ -452,7 +628,7 @@ function enterTour(){
  tourScene();visit(0);sound('bell')
 }
 function leaveTour(open=true){
- tour=null;touches.clear();drag=null
+ tour=null;cam.height=.72;touches.clear();drag=null
  $('battle').classList.toggle('tour',false);$('tourHead').hidden=$('tourViews').hidden=true
  landing();if(open)harbor()
 }
@@ -486,7 +662,7 @@ function resize(){
 }
 function bound(){
  if(renderer){
-  cam.z=clamp(cam.z,Math.max(W/86,H/72),Math.max(W/11,H/10))
+  cam.z=clamp(cam.z,Math.max(W/86,H/72),Math.max(W/4.35,H/3.9))
   cam.x=clamp(cam.x,2,tour?27:78);cam.y=clamp(cam.y,tour?5:2,tour?37:46)
   if(tour)cam.z=Math.max(cam.z,Math.max(W/48,H/41))
   cam.yaw%=Math.PI*2
@@ -799,8 +975,55 @@ async function act(key){
   case 'close':hide();break
   case 'login':dismiss();await login();break
   case 'profile':profile();break
+  case 'access':access();break
+  case 'safety':safetyPanel(n);break
+  case 'reportAsk':show('reportAsk','Send a report?',para('Player '+n+' · '+esc(more))+row(btn('safety:'+n,'Cancel')+btn('report:'+n+':'+more,'Send report','flag','major')));break
+  case 'report':case 'block':case 'unblock':{
+   status=await api('safety',{action:a,id:n,reason:more})
+   if(!b)profile()
+   toast(a==='report'?'Report received.':a==='block'?'Player blocked.':'Player unblocked.');break}
+  case 'issueAsk':show('issueAsk','Create a new code?',para('Your previous code will stop working. Keep the new one private. It will appear only once.')+row(btn('access','Cancel')+btn('issue','Create code','hold','major')));break
+  case 'issue':{
+   const data=await api('recovery')
+   show('code','Save your recovery code',para('Keep this code private. Press and hold to copy.')+
+    '<input class="recovery" aria-label="Recovery code" readonly value="'+esc(data.code)+'">'+
+    para('Valid once, until '+new Date(data.expires).toISOString().slice(0,10)+' UTC.')+btn('access','I saved my code','hold','major'),'Account security')
+   break}
+  case 'recover':show('recover','Recover an online account',para('This signs out your previous device. Save a code for your current account before switching or you may lose access to it.')+
+   '<input class="recovery" aria-label="Recovery code" id="recoveryCode" autocomplete="off" spellcheck="false" maxlength="60" placeholder="Recovery code">'+
+   row(btn('profile','Back')+btn('redeem','Recover account','hold','major')));break
+  case 'redeem':{
+   if(joining||!online||b)break
+   const code=$('recoveryCode').value.trim()
+   if(!code)break
+   joining=true
+   try{
+    const data=await api('recover',{code})
+    dropSession();token=data.token;save(guestKey,token);dismiss()
+   }finally{joining=false}
+   await login()
+   if(!b&&me()&&!status.queue)access()
+   break}
+  case 'deleteAsk':show('deleteAsk','Permanently delete account?',para('This erases your online harbor, purchases in the game, alliance membership, rating, progress and personal match history. A transaction fingerprint remains to prevent duplicate claims. Other players may retain match records. This action cannot be undone. Type DELETE to continue.')+
+   '<input aria-label="Confirm account deletion" id="deletion" maxlength="6" autocomplete="off">'+
+   row(btn('access','Cancel')+btn('erase','Delete permanently','','danger')));break
+  case 'erase':{
+   if($('deletion').value!=='DELETE'){toast('Type DELETE to confirm.');break}
+   await api('delete',{confirm:'DELETE'})
+   dropSession();dismiss();landing();toast('Online account deleted.');break}
   case 'rename':await login($('newName').value);break
   case 'sail':showSail();break
+  case 'insignia':insignia();break
+  case 'credits':credits();break
+  case 'equip':prefs.badge=Number.isInteger(n)?n:val;apply();refreshMenu();insignia();break
+  case 'journal':journal();break
+  case 'finale':if(b?.end&&match.mode==='voyage'&&match.mission===7&&b.end.winner===side){exit();epilogue()}break
+  case 'ending':epilogue();break
+  case 'nextVoyage':case 'retryVoyage':{
+   if(!b?.end||replay||match.mode!=='voyage')break
+   const mission=match.mission+Number(a==='nextVoyage')
+   if(mission>=journeys.length||mission>unlocked())break
+   exit();await play({mode:'voyage',mission});break}
   case 'voyages':voyages();break
   case 'voyage':await play({mode:'voyage',mission:n});break
   case 'practice':practiceMap=+$('practiceMap').value;difficulty=+$('difficulty').value;await play({mode:'practice',level:difficulty,map:practiceMap});break
@@ -826,30 +1049,50 @@ async function act(key){
   case 'leave':await crewAct({action:'leave'});break
   case 'settings':settings();break
   case 'pref':prefs[val]=!prefs[val];apply();settings();if(b){resize();refresh()}break
-  case 'home':harbor();break
+  case 'home':harbor();if(account){await harborAction({action:'status'});if(panel==='home')harbor()}break
   case 'tour':enterTour();break
   case 'light':if(tour){tourNight=!tourNight;tourScene()}break
   case 'visit':if(tour)visit(n);break
   case 'returnPort':if(tour)leaveTour();break
-  case 'testOffers':testOffers();break
+  case 'testOffers':await openStore();break
+  case 'buy':{
+   if(!canBuy())break
+   const item=catalog.find(x=>x.sku.endsWith('.'+val+'7')),offer=offers.find(x=>x[0]===val)
+   if(item&&offer)show('checkout',offer[1],para(offer[3])+box('Seven days · '+esc(item.price)+' · One-time payment')+
+   para('Only for the online harbor of '+esc(me().name)+'. Repeated purchases extend the duration. Save a recovery code on your profile before changing devices.')+
+   row(btn('testOffers','Back')+btn('orderService:'+val,'Continue to store','time','major'),'stretch'),'Confirm purchase')
+   break}
+  case 'restore':await checkout();break
+  case 'orderService':{
+   if(panel!=='checkout'||!canBuy())break
+   const item=catalog.find(x=>x.sku.endsWith('.'+val+'7'))
+   if(item)await checkout(item)
+   break}
   case 'try':{
+   if(account)break
    const offer=offers.find(([k])=>k===val)
    if(offer)show('confirmTrial','Try '+offer[1]+'?',para(offer[3])+
    para('This changes your local harbor for seven days. No payment is taken.')+
    row(btn('testOffers','Back')+btn('trial:'+val,'Start free test','time','major'),'stretch'),'Local test only')
    break}
-  case 'trial':{const err=Harbor.trial(home,val,Date.now());harbor();toast(err||'Seven days added. No charge.');break}
-  case 'share':{Harbor.advance(home);const err=Harbor.split(home,n);harbor();if(err)toast(err);break}
+  case 'trial':{if(account)break;const err=Harbor.trial(home,val,Date.now());harbor();toast(err||'Seven days added. No charge.');break}
+  case 'share':{if(account){await harborAction({action:'split',percent:n});if(panel==='home')harbor();break}Harbor.advance(home);const err=Harbor.split(home,n);harbor();if(err)toast(err);break}
   case 'plan':{
+   if(account){await harborAction({action:'plan',id:n});sound('chop');if(panel==='home')harbor();break}
    Harbor.advance(home);let msg=Harbor.plan(home,n);if(msg)toast(msg);else sound('chop');harbor();break}
   case 'drop':show('drop','Remove this project?',para('Started work will be lost. The price returns up to storage limits. Dependent plans will be removed.')+row(btn('home','Keep')+btn('remove:'+n,'Remove','','danger')));break
-  case 'remove':Harbor.advance(home);Harbor.cancel(home,n);harbor();break
-  case 'crew':if(!replay){Harbor.advance(home);crew()}break
-  case 'storePreset':home.presets[n]=[...home.w];save('home',home);crew();toast('Crew saved.');break
-  case 'preset':Harbor.advance(home);home.w=[...home.presets[n]];save('home',home);crew();break
+  case 'remove':if(account)await harborAction({action:'cancel',id:n});else{stepHome();Harbor.cancel(home,n)}if(panel==='drop')harbor();break
+  case 'crew':if(!replay){stepHome();crew()}break
+  case 'storePreset':case 'preset':{
+   if(account)await harborAction({action:'preset',slot:n,save:a==='storePreset'})
+   else{stepHome();if(a==='storePreset')home.presets[n]=[...home.w];else home.w=[...home.presets[n]];save('home',home)}
+   if(panel==='crew')crew()
+   if(a==='storePreset')toast('Crew saved.')
+   break}
   case 'inc':case 'dec':{
    let from=a==='dec'?n:4,to=from===4?n:4
    if(b)await cmd({op:'assign',from,to})
+   else if(account)await harborAction({action:'assign',from,to})
    else if(home.w[from]){Harbor.advance(home);home.w[from]--;home.w[to]++;save('home',home)}
    if(panel==='crew')crew();break}
   case 'speed':speed=speed===1?2:speed===2?4:1;refresh();break
@@ -910,7 +1153,7 @@ addEventListener('resize',()=>{if(b||tour){resize();if(tour)visit(tourCamera)}})
 setInterval(()=>{
  if(!b){
   const key=()=>[home.active?.id,home.second?.id,home.paused?.id,...['hands','quick','nets'].map(k=>home.boost?.[k]>home.time)].join('/')
-  const was=key();Harbor.advance(home);save('home',home)
+  const was=key();stepHome()
   if(tour&&(was!==key()||tour.port.lit!==(home.lit>home.time)))tourScene()
   if(panel==='home'&&was!==key())harbor()
   else if(panel==='home'){
@@ -930,6 +1173,7 @@ setInterval(()=>{
 addEventListener('pagehide',remember)
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){remember();if(raw&&!raw.end&&!panel)pause()}
+ if(!document.hidden&&!b&&account)harborAction({action:'status'}).then(()=>{if(panel==='home')harbor();if(tour)tourScene()}).catch(()=>toast('Reconnect to sync your harbor.'))
  frame=performance.now();syncAudio()
 })
 coast?.mount($('mist'))

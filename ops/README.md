@@ -1,6 +1,6 @@
 # Operating a Castaway server
 
-This build uses one Node.js 24 process, a single SQLite file and the shared simulation in `web/sim.js`. The same process serves the client. No package installation, payment account, third-party database or external analytics service is needed. Start with a private group on a trusted network. The scripts do not buy hosting, register a name, modify a firewall or contact a cloud account.
+This build uses one Node.js 24 process, a single SQLite file and the shared simulation in `web/sim.js`. The same process serves the client. The base multiplayer game needs no additional packages or provider accounts. Optional mobile checkout uses a private store adapter, operator credentials and a separate receipt key. Read [Running accounts and harbor services](../docs/Services.md) before enabling checkout or backing up a region that has processed purchases.
 
 ## Run locally
 
@@ -8,7 +8,7 @@ Run these commands from the Castaway folder.
 
 ```sh
 node --version
-node --test test/server.test.mjs
+node --test test/server.test.mjs test/accounts.test.mjs test/duel.test.mjs
 node server.mjs
 ```
 
@@ -26,6 +26,8 @@ For a private Wi-Fi session, bind HOST to the computer's LAN IP and use that sam
 | MAX_GAMES | 2 | Upper bound on simultaneous simulations. The managed service starts at two. This is a guard, not measured capacity. |
 | TRUST_PROXY | 0 | Set to 1 only behind a local trusted reverse proxy on IPv4 loopback that overwrites the client address. |
 | ALLOW_ORIGINS | Empty | Optional comma-separated exact CORS origins for controlled clients. The shipped web client needs no entry. |
+| CASTAWAY_STORE_MODE | Empty | Store adapters are disabled by default. Configure sandbox and live on separate deployments. |
+| CASTAWAY_RECEIPT_KEY | Empty | Optional base64-encoded 32-byte key. With no environment key, the server creates a private binary key file on its first verified grant. |
 
 ## Install the service on Debian or Ubuntu
 
@@ -40,6 +42,8 @@ curl -fsS http://127.0.0.1:8080/health
 ```
 
 The second command writes a versioned release to `/opt/castaway/releases`, points `/opt/castaway/current` to it, installs a locked-down service and starts it on loopback. SQLite lives in `/var/lib/castaway/castaway.sqlite` under a systemd-managed identity. Keep default HOST and PORT for the installation health probe. Optional `/etc/castaway.env` accepts one variable per line. Restart the service after edits. The service and database remain separate from the release files.
+
+For a region using the billing adapters, replace the installation command on every deployment with `sudo env CASTAWAY_INSTALL_BILLING=1 sh ops/install.sh --install`. The adapter libraries alone do not enable purchases. Configure the service and connect signed device builds as described in the [billing guide](../docs/Services.md).
 
 ## Optional HTTPS
 
@@ -63,17 +67,21 @@ Back up nightly and before each update. This command uses SQLite's backup API, i
 sudo /opt/castaway/node /opt/castaway/current/ops/backup.mjs /var/lib/castaway/castaway.sqlite /var/backups/castaway
 ```
 
-Keep an encrypted copy off the host with restricted access. Test the copy in an isolated temporary directory and verify a disposable account's history. For a restore, stop the service, retain the old database and both sidecar files together under a separate directory, then install the verified backup as the sole database under the original state directory with mode 0600. Preserve the state directory and its existing ownership. Start the service and verify the guest and season. A restore rolls progress back to the backup time. Never overlay a live WAL.
+Keep an encrypted copy off the host with restricted access. The backup command covers SQLite only. Store the receipt secret or `castaway.sqlite.receipts.key` separately. Once the key fingerprint exists a missing or wrong key stops startup. Follow the [restore drill](../docs/Services.md#backup-and-recovery-drill).
+
+Stop the service before restoring. Retain the old database, WAL and shared-memory files together under a separate directory. Install the verified backup under the original state directory with mode 0600. Restore its matching receipt key and preserve ownership. Start the service in isolation. Check the account, Home and season and reconcile intervening purchases, session rotations and account deletions before reconnecting clients. Never overlay a live WAL.
 
 Deploy updates between matches. The process writes checkpoints every five simulation seconds and on clean shutdown. A hard crash may lose up to five seconds of input. The in-memory search queue and private room codes clear on restart. Active games resume from disk with a fresh 60-second reconnect grace period. Replays require the matching simulation code, so archive the matching release with each backup. Live matches and old replays cannot safely span incompatible rules changes. To roll back application code, stop the service, point the current symlink at the previous compatible release, then start and test. Do not roll code back across incompatible data-format changes.
 
 ## Authority and limits
 
-- The server uses a 10 Hz simulation, 5 Hz side-filtered snapshots, one active match per guest and single-use 15-second stream tickets. Store the guest token privately. Only its digest is stored in SQLite. Deleting browser data can remove access. No account linking, password recovery or device attestation is provided.
+- The server uses a 10 Hz simulation, 5 Hz side-filtered snapshots, one active match per guest and single-use 15-second stream tickets. Store the guest token privately. SQLite holds its digest. Before changing devices or clearing browser data, create a one-use recovery code under **Profile → Account and recovery**. A new code replaces its predecessor. Redemption rotates the session and closes old streams.
+- Home and receipt changes commit inside SQLite transactions. The server advances production with its own clock. Regional Home and the solo save remain separate. Services affect construction and gathering only. Every battle starts from its map's shared rules.
 - Public duels start automatically on pairing. Search widens by 50 Elo every 15 seconds from 75 to 275 and expires after 90 seconds. The three previous public opponents are excluded. Use repeatable private rooms for small groups. No robot fills a public seat. Public results and order effects commit once in one database transaction. Players may surrender a public match after 60 seconds.
 - Guest accounts can found or join an open crew. Up to 24 members use a captain's pin. Joining starts a 24-hour order delay. Personal and crew orders are reserved while searching. A successful pairing spends them at match creation. An unresolved war match at midnight is voided. Territory settles in UTC. Reserve crews need more than six influence to take a neutral island, using actual duels. On season days 1 through 7 eligible groups of eight crews can be seated together.
 - A guest receives up to 120 match XP plus three 20-XP tasks per UTC day. The server stores the last 30 days of matches, shows 20 in the Logbook and restricts replays to participants. A replay contains both sides' accepted inputs only after the match ends.
-- This is a small, single-region deployment. There is no automatic scaling, multi-region latency routing, high-availability failover, device identity or commercial store. Before opening admission broadly, load-test simultaneous late-game armies and network churn. Measure event-loop lag, snapshot traffic and CPU headroom. Reduce MAX_GAMES whenever a simulation step risks exceeding 100 ms. Check database space, backup health and restart frequency. Public operations also need account recovery, abuse controls, moderation and deletion procedures.
+- Blocking prevents future duels between the two players. Reports remain in the private database for staff review for about 30 days. Provide a review process and support contact before admitting the public. Read the [recovery, safety and deletion procedures](../docs/Services.md#recovery-and-safety).
+- This is a small, single-region deployment. It provides no automatic scaling, multi-region latency routing, high-availability failover or device attestation. Before opening admission broadly, load-test simultaneous late-game armies and network churn. Measure event-loop lag, snapshot traffic and CPU headroom. Reduce MAX_GAMES whenever a simulation step risks exceeding 100 ms. Check database space, backup health and restart frequency.
 
 ## Capacity rehearsal
 

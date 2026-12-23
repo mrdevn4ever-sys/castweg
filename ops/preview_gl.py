@@ -109,10 +109,10 @@ for size in meta['meshBytes']:
         G('VertexAttribPointer',U,I,U,B,I,P)(idx,width,0x1406,0,28,offset)
     if size%84:raise ValueError('Expected triangles with seven floats per vertex')
     draws.append((VAO,size//28))
-def draw(index):
+def draw(index,start=0,count_override=None):
     vao,count=draws[index]
     G('BindVertexArray',U)(vao)
-    G('DrawArrays',U,I,I)(4,0,count)
+    G('DrawArrays',U,I,I)(4,start,count if count_override is None else count_override)
 TEXTURE=0x0DE1
 def texture(index,w,h,internal,fmt,dtype,pixels=None):
     handle=obj('Textures')
@@ -173,7 +173,7 @@ for index in range(meta.get('frames',1)):
     use(zprog)
     matrix(zprog,'vp',meta['lightVP'])
     G('Clear',U)(0x100)
-    draw(0);draw(1)
+    draw(0);draw(1,0,meta["solid"])
     checked('shadow pass')
     frame(0x8D40,color_frame)
     G('Disable',U)(0x8037)
@@ -183,7 +183,15 @@ for index in range(meta.get('frames',1)):
     matrix(main,'vp',meta['vp'])
     matrix(main,'lightVP',meta['lightVP'])
     for k,v in meta['uniforms'].items():uniform(k,v)
-    for i in (0,2,1):draw(i)
+    draw(0);draw(2);draw(1,0,meta["solid"])
+    smoke=draws[1][1]-meta["solid"]
+    if smoke:
+        enable(0x0BE2)
+        G('BlendFunc',U,U)(0x0302,0x0303)
+        G('DepthMask',B)(0)
+        draw(1,meta["solid"],smoke)
+        G('DepthMask',B)(1)
+        G('Disable',U)(0x0BE2)
     checked('color pass')
     # Resolve the multisampled renderbuffers into the single-sample pbuffer.
     if sample_count:

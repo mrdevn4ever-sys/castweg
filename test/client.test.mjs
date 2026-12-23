@@ -156,3 +156,35 @@ test('3D harbor, night switch, pinch, build, context loss and recovery run throu
  assert.equal(nodes.sea.hidden,false)
  assert.deepEqual(caught,[])
 })
+
+test('Last Safe Water resolves to the journal, awards a mark, and preserves the same ending after reload',async()=>{
+ // Checkpoint at the end of a close game. Tactical winnability is checked
+ // independently against the full eight mission AIs in tactics.test.mjs.
+ const first=boot()
+ await first.click('voyage:7')
+ const checkpoint=JSON.parse(first.s.get('cw2.checkpoint'))
+ const raw=checkpoint.raw
+ raw.t=5399
+ raw.p[0].score=714
+ raw.fires.forEach(f=>{f.s=0})
+ const log={wins:7,losses:0,voyages:7,bonuses:[0,1,2,3,4,5,6],history:[]}
+ first.s.set('cw2.local',JSON.stringify(log))
+ first.s.set('cw2.checkpoint',JSON.stringify(checkpoint))
+ const {s,clock,nodes,click}=boot(first.s)
+ await click('resume');clock(2)
+ assert.match(nodes.content.innerHTML,/Seven ships home/)
+ await click('finale')
+ assert.match(nodes.content.innerHTML,/Eight voyages complete · 8 brass seals/)
+ assert.equal(s.get('cw2.checkpoint'),'null')
+ await click('insignia');await click('equip:master');await click('close')
+ assert.match(nodes.identity.innerHTML,/Pilot of the Sound/)
+ const next=boot(s)
+ await next.click('sail')
+ assert.match(next.nodes.content.innerHTML,/Seven ships home/)
+ await next.click('voyages');await next.click('journal')
+ assert.match(next.nodes.content.innerHTML,/The First Fire/)
+ assert.match(next.nodes.content.innerHTML,/Last Safe Water/)
+ await next.click('ending')
+ assert.match(next.nodes.content.innerHTML,/seventh bell/)
+})
+
