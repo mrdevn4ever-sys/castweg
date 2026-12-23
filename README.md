@@ -2,7 +2,7 @@
 
 An original mobile strategy game in development. Build a shelter, send out a runner and decide whether to spend your first wood on troops or a fleet. The Shoal floods twice. Owning the crossing at low tide is only half the problem.
 
-[See damage at half speed](docs/Impacts.mp4) · [Watch the combat film with sound](docs/Combat.mp4) · [Explore a fight](docs/Castaway_Theater.html) · [Game design document](docs/Castaway_GDD_1.1.pdf) · [3D design and controls](docs/3D-Design.md) · [Test report](docs/Verification.md)
+[Android gameplay screen](docs/Android.png) · [See damage at half speed](docs/Impacts.mp4) · [Watch the combat film with sound](docs/Combat.mp4) · [Explore a fight](docs/Castaway_Theater.html) · [Game design document](docs/Castaway_GDD_1.1.pdf) · [3D design and controls](docs/3D-Design.md) · [Test report](docs/Verification.md)
 
 ![Shield bearer, archer and axe fighter](docs/Sentinels-3D.png)
 
