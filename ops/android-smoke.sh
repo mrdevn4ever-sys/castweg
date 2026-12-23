@@ -14,7 +14,7 @@ if [[ ! -w /dev/kvm ]]; then
   sudo chgrp "$(id -gn)" /dev/kvm
   sudo chmod g+rw /dev/kvm
 fi
-os='system-images;android-35;google_apis;x86_64'
+os='system-images;android-34;google_apis;x86_64'
 sdkmanager --install "platform-tools" "emulator" "$os" > "$RUNNER_TEMP/sdk.log" || { tail -30 "$RUNNER_TEMP/sdk.log"; exit 1; }
 export ANDROID_USER_HOME="$HOME/.android"
 export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
@@ -23,15 +23,28 @@ mkdir -p "$ANDROID_AVD_HOME"
 echo no | avdmanager create avd --name CastawayTest --package "$os" --force --device pixel_6 --path "$ANDROID_AVD_HOME/CastawayTest.avd"
 test -f "$ANDROID_AVD_HOME/CastawayTest.avd/config.ini"
 if [[ ! -s "$ANDROID_AVD_HOME/CastawayTest.ini" ]]; then
-  printf 'avd.ini.encoding=UTF-8\npath=%s/CastawayTest.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/CastawayTest.ini"
+  printf 'avd.ini.encoding=UTF-8\npath=%s/CastawayTest.avd\ntarget=android-34\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/CastawayTest.ini"
 fi
 emulator -list-avds
+config="$ANDROID_AVD_HOME/CastawayTest.avd/config.ini"
+sed -i -E '/^(skin.name|skin.path|hw.lcd.width|hw.lcd.height|hw.lcd.density|hw.keyboard|hw.gpu.enabled|hw.gpu.mode|hw.initialOrientation)[[:space:]]*=/d' "$config"
+cat >> "$config" <<'PROFILE'
+skin.name=720x1440
+skin.path=_no_skin
+hw.lcd.width=720
+hw.lcd.height=1440
+hw.lcd.density=280
+hw.keyboard=yes
+hw.gpu.enabled=yes
+hw.gpu.mode=swiftshader_indirect
+hw.initialOrientation=landscape
+PROFILE
 adb start-server
-emulator -avd CastawayTest -no-window -no-snapshot -gpu swiftshader -no-boot-anim -no-audio -camera-back none -camera-front none -cores 2 -memory 3072 > "$RUNNER_TEMP/device.log" 2>&1 &
+emulator -avd CastawayTest -no-window -no-snapshot -gpu swiftshader_indirect -feature -Vulkan -no-boot-anim -no-audio -camera-back none -camera-front none -cores 4 -memory 3072 > "$RUNNER_TEMP/device.log" 2>&1 &
 emulator_pid=$!
 cleanup(){
-  if adb get-state >/dev/null 2>&1; then
-    adb logcat -d -s AndroidRuntime:E Capacitor/Console:E chromium:E > checks/errors.txt || true
+  if timeout 10 adb get-state >/dev/null 2>&1; then
+    timeout 12 adb logcat -d -s AndroidRuntime:E Capacitor/Console:E chromium:E > checks/errors.txt || true
     adb emu kill >/dev/null 2>&1 || true
   fi
   tail -15 "$RUNNER_TEMP/device.log"
@@ -52,11 +65,16 @@ adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 adb install -r "$apk"
 adb logcat -c
+adb logcat -v brief -s AndroidRuntime:E Capacitor/Console:E chromium:E > checks/startup.txt &
 adb shell am start -W -n "$app/.MainActivity"
 capture(){
-  adb shell pidof "$app"
-  adb exec-out screencap -p > "checks/$1.png"
-  test -s "checks/$1.png"
+  for attempt in 1 2 3; do
+    if timeout 15 adb exec-out screencap -p > "checks/$1.png" && [[ $(stat -c %s "checks/$1.png") -gt 7000 ]]; then
+      timeout 10 adb shell pidof "$app" && return 0
+    fi
+    sleep 3
+  done
+  return 1
 }
 # Read the game's native accessibility surface. Never accept a tap in a
 # different package. Record the tree with each frame to review tap targets.
@@ -93,7 +111,7 @@ PY
   done
   return 1
 }
-sleep 9
+sleep 6
 capture menu
 control "Set sail" menu tap
 sleep 3
@@ -106,4 +124,4 @@ sleep 3
 capture build
 control "Yard" build inspect
 adb shell pidof "$app"
-echo "Verified native startup, Set sail, First Fire and build menu on Android API 35."
+echo "Verified native startup, Set sail, First Fire and build menu on Android API 34."
