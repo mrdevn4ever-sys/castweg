@@ -70,6 +70,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle
+          cache-dependency-path: |
+            native/package-lock.json
+            native/payments.mjs
       - name: Prepare the Android SDK
         run: |
           sdk="${ANDROID_HOME:?Android SDK missing on runner}"
@@ -88,7 +92,26 @@ jobs:
         working-directory: native/android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --max-workers=2 :app:assembleDebug
+          set -o pipefail
+          log="$RUNNER_TEMP/gradle.log"
+          if ! ./gradlew --no-daemon --max-workers=2 :app:assembleDebug 2>&1 | tee "$log"; then
+            # Retry a transient Maven Central throttle once via Google's Central mirror.
+            grep -Eq 'repo.maven.apache.org.*(429|Too Many Requests)' "$log" || exit 1
+            cat > "$RUNNER_TEMP/central.gradle" <<'GRADLE'
+          def useMirror = { repo ->
+              if (repo instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository &&
+                  repo.url?.host == "repo.maven.apache.org") {
+                  repo.url = "https://maven-central.storage-download.googleapis.com/maven2/"
+              }
+          }
+          beforeProject { project ->
+              project.buildscript.repositories.all(useMirror)
+              project.repositories.all(useMirror)
+          }
+          GRADLE
+            sleep 12
+            ./gradlew --no-daemon --max-workers=2 --init-script "$RUNNER_TEMP/central.gradle" :app:assembleDebug
+          fi
           apk=app/build/outputs/apk/debug/app-debug.apk
           test -s "$apk"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
